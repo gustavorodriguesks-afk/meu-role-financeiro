@@ -1,6 +1,6 @@
 // Rede primeiro (pega atualizações); sem internet, usa a cópia guardada.
 const CACHE = 'meucaixa-1';
-const ARQS = ['./', 'index.html', 'style.css', 'app.js', 'nota.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const ARQS = ['./', 'index.html', 'style.css', 'app.js', 'nota.js', 'sync.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQS))));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;

@@ -72,6 +72,7 @@ function salvar() {
   gerarFixos();
   try { localStorage.setItem(CHAVE, JSON.stringify(db)); }
   catch { alert('Não foi possível salvar. O armazenamento do navegador está cheio ou bloqueado.'); }
+  window.aoSalvar?.();
   desenhar();
 }
 
@@ -240,6 +241,7 @@ const telas = {
       <small><span class="pos">■</span> entradas <span class="neg">■</span> saídas</small></div>
     <h2>Gastos por categoria</h2>${ordem.length ? '<div class="card">' + ordem.map(([c, v]) =>
       `<div class="linha"><span>${esc(c)}</span><span class="valor">${brl(v)}</span></div>${barra(v, soma(gastos))}`).join('<br>') + '</div>' : nada('Nenhum gasto neste mês.')}
+    ${window.cartaoSync?.() ?? ''}
     <h2>Backup</h2><div class="card">Os dados ficam só neste aparelho. Baixe um backup de vez em quando; é com ele que você leva os dados para outro aparelho.
     <div class="acoes">${botao('exportar', '', 'Baixar backup')}${botao('importar', '', 'Restaurar backup')}</div></div>`;
   },

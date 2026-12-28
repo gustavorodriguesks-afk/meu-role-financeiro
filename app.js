@@ -124,6 +124,38 @@ const pagamento = (c, m) => db.lanc.find(l => l.contaId === c.id && l.contaMes =
 const contasDoMes = m => db.contas.filter(c => c.repete ? m >= c.inicio && (!c.fim || m <= c.fim) : m === c.inicio)
   .map(c => ({ ...c, venc: somaMes(m + '-01', 0, c.dia), pago: pagamento(c, m) }))
   .sort((a, b) => a.venc.localeCompare(b.venc));
+// Dinheiro ao lado do saldo: um saco a cada R$ 1.000 (até 10) e o restante em pilhas de moedinhas na frente, uma a cada R$ 50.
+// Abaixo de R$ 1.000 são só moedas, em quatro pilhas.
+function moedas(centavosSaldo) {
+  if (centavosSaldo <= 0) return '';
+  let ordem = 0;
+  const moeda = (x, y, escala = 1) => `<g transform="translate(${x} ${y}) scale(${escala})"><g class="moeda" style="animation-delay:${ordem++ * 35}ms">
+    <path d="M-15 0v6a15 5 0 0 0 30 0v-6z" fill="#a87c25"/><ellipse rx="15" ry="5" fill="#f2d585" stroke="#a87c25" stroke-width=".8"/><ellipse rx="8" ry="2.6" fill="none" stroke="#c99b3a" stroke-width="1"/></g></g>`;
+  const saco = (x, y, escala) => `<g transform="translate(${x} ${y}) scale(${escala})"><g class="moeda" style="animation-delay:${ordem++ * 140}ms">
+    <path d="M-12 -52C-36 -36 -38 0 -17 0H17C38 0 36 -36 12 -52z" fill="#c99a57" stroke="#6f5026" stroke-width="1.6"/>
+    <path d="M-12 -55L-19 -70Q-9 -63 0 -71Q9 -63 19 -70L12 -55z" fill="#d8ad6a" stroke="#6f5026" stroke-width="1.6"/>
+    <rect x="-13.5" y="-57" width="27" height="6" rx="3" fill="#8a5a24"/>
+    <text y="-13" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="30" fill="#6f5026">$</text></g></g>`;
+  // n moedas divididas em quatro pilhas, as do meio um pouco mais altas.
+  const pilhas = (n, x, passo, y, escala) => [0, 1, 2, 3].map(p => {
+    const partes = [0, .22, .55, .82, 1];
+    return Array.from({ length: Math.round(n * partes[p + 1]) - Math.round(n * partes[p]) },
+      (_, i) => moeda(x + p * passo, y - i * 6 * escala, escala)).join('');
+  }).join('');
+  let desenho = '';
+  if (centavosSaldo >= 100000) {
+    const sacos = Math.min(10, Math.floor(centavosSaldo / 100000));
+    const porFileira = sacos <= 2 ? 2 : sacos <= 6 ? 3 : 4, escala = sacos <= 2 ? 1.15 : sacos <= 3 ? .86 : sacos <= 6 ? .8 : .66;
+    const fileiras = Math.ceil(sacos / porFileira);
+    // Desenha a fileira de trás primeiro, para a da frente ficar por cima.
+    for (let f = fileiras - 1; f >= 0; f--) {
+      const qtd = Math.min(porFileira, sacos - f * porFileira), passo = Math.min(56 * escala, (146 - 72 * escala) / (porFileira - 1));
+      for (let k = 0; k < qtd; k++) desenho += saco(65 + (k - (qtd - 1) / 2) * passo, 122 - f * 40 * escala, escala);
+    }
+    desenho += pilhas(Math.round((centavosSaldo % 100000) / 5000), 29, 24, 129, .72);
+  } else desenho = pilhas(Math.max(1, Math.round(centavosSaldo / 5000)), 17, 32, 123, 1);
+  return `<svg class="moedas" viewBox="-8 0 146 136" aria-hidden="true">${desenho}</svg>`;
+}
 const barra = (v, max) => `<div class="barra"><i class="${v > max ? 'estourou' : ''}" style="width:${max ? Math.min(100, v / max * 100) : 0}%"></i></div>`;
 const nada = t => `<p class="vazio">${t}</p>`;
 const botao = (a, id, txt, cls = '') => `<button class="${cls}" data-a="${a}" data-id="${esc(id)}">${txt}</button>`;
@@ -225,7 +257,7 @@ const telas = {
     const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico : 0;
     return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${'Meu saldo'}</small>
-      <div class="grande ${saldo < 0 ? 'neg' : ''}">${brl(saldo)}</div>
+      <div class="grande ${saldo < 0 ? 'neg' : ''}">${brl(saldo)}</div>${moedas(saldo)}
       ${semSaldo && !fechado ? '' : `<div class="medidor"><i style="width:${usado}%"></i></div>`}</div>
     <div class="duo">${Object.entries({ digital, fisico }).map(([k, v]) =>
       `<div class="card saldo">${agora ? `<button class="lapis" data-a="ajustarSaldo" data-v="${k}" aria-label="Editar dinheiro ${MEIOS[k].toLowerCase()}">✎</button>` : ''}
@@ -316,13 +348,54 @@ const listaMeio = atual => lista('meio', 'Dinheiro', Object.entries(MEIOS), atua
 const dataPadrao = () => hoje().startsWith(mes) || mes === mesAtivo() ? hoje() : mes + '-01';
 
 // aoSalvar devolve uma mensagem de erro (mantém aberto) ou nada (salva e fecha).
+// Sons de dinheiro entrando e saindo (gravados em som-entrada.mp3 e som-saida.mp3).
+let audio;
+const sons = {};
+function tocar(nome) {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    sons[nome] ||= fetch(`som-${nome}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b));
+    sons[nome].then(som => {
+      const fonte = audio.createBufferSource();
+      fonte.buffer = som;
+      // A gravação da saída é bem baixa: sobe o volume dela sem estourar.
+      const volume = audio.createGain();
+      volume.gain.value = nome === 'saida' ? 5 : 1;
+      fonte.connect(volume).connect(audio.destination);
+      fonte.start();
+    }).catch(() => delete sons[nome]);
+  } catch { /* sem som, o app segue igual */ }
+}
+const quantos = () => [tipoDe(db.lanc, 'entrada').length, db.lanc.filter(l => l.tipo !== 'entrada').length];
+
+// Clique curtinho em qualquer botão (visto, editar, finalizar, abas...).
+function somClique() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(1500, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + .04);
+    g.gain.setValueAtTime(.18, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + .05);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + .05);
+  } catch { /* sem som, o app segue igual */ }
+}
+// Na fase de captura, para soar mesmo quando o botão redesenha a tela.
+document.addEventListener('click', e => { if (e.target.closest('button, summary, tr[data-a]')) somClique(); }, true);
+
 function abrir(titulo, html, aoSalvar) {
   const f = $('#form');
   f.innerHTML = `<h3>${titulo}</h3>${html}<p class="erro"></p><div class="acoes"><button type="button" data-a="fechar">Cancelar</button><button class="ok">Salvar</button></div>`;
   f.oninput = null;
   f.onsubmit = e => {
     e.preventDefault();
+    const [entrou, saiu] = quantos();
     const erro = aoSalvar(Object.fromEntries(new FormData(f)));
+    if (!erro) { const [e2, s2] = quantos(); if (e2 > entrou) tocar('entrada'); else if (s2 > saiu) tocar('saida'); }
     if (erro) { f.querySelector('.erro').textContent = erro; return; }
     $('#modal').close();
     salvar();
@@ -550,7 +623,7 @@ const acoes = {
   // Um toque marca a fatura do cartão como paga; outro desfaz. Os dois cartões saem do seu dinheiro digital.
   pagarFatura: nome => {
     const falta = faturaAberta(mesFatura, nome);
-    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: hoje() });
+    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: hoje() }), tocar('saida');
     else if (confirm('Desmarcar a fatura do ' + nome + ' como paga?')) db.lanc = db.lanc.filter(l => !(l.tipo === 'fatura' && l.faturaMes === mesFatura && cartaoDe(l) === nome));
     else return;
     salvar();

@@ -1,4 +1,4 @@
-:root{--bg:#0f0e0c;--card:#1b1916;--linha:#3a3326;--txt:#f1ece0;--fraco:#a59e8f;--verde:#4cc38a;--vermelho:#f0736a;--cor:#d4af5f}
+:root{--bg:#0a2b25;--card:#10372e;--linha:#2b6353;--txt:#effaf5;--fraco:#9cc3b5;--verde:#5fd9a0;--vermelho:#ff8a80;--cor:#e2c275}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,Segoe UI,sans-serif;max-width:720px;margin:0 auto;padding-bottom:80px}
 header{position:sticky;top:0;background:var(--bg);padding:14px 16px 10px;z-index:2}
@@ -79,7 +79,7 @@ h1,.grande,.oi,.duo b{font-family:Georgia,'Times New Roman',serif;font-weight:40
 .topo h1{color:var(--cor);font-size:16px}
 .card{border-radius:20px}.colunas .card{border-radius:16px}button{border-radius:12px}
 .topo-inicio{margin:4px 0 14px}.oi{font-size:22px;margin-bottom:8px}.grande{font-size:42px;color:var(--cor);line-height:1.15}.grande.neg{color:var(--vermelho)}
-.medidor{height:13px;border-radius:9px;background:#2b261d;overflow:hidden;margin:8px 0 6px}.medidor i{display:block;height:100%;background:var(--cor)}
+.medidor{height:13px;border-radius:9px;background:#06150f;overflow:hidden;margin:8px 0 6px}.medidor i{display:block;height:100%;background:var(--cor)}
 .emoji{font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif}.emoji.grandao{display:block;font-size:24px;margin-bottom:2px}
 .vem{display:flex;justify-content:space-between;gap:8px}.vem b{font-size:14px;white-space:nowrap}.vem div:last-child{text-align:right}.vem div:last-child b{color:var(--cor)}.medidor.estourou i{background:var(--vermelho)}
 .vem{margin-top:10px}
@@ -103,3 +103,23 @@ fieldset[hidden]{display:none}
 details.dela{margin-top:16px}details.dela summary{font-size:15px;font-weight:600;padding:8px 0}
 .card.conta{padding:8px 12px}.conta>.acoes.icones{gap:4px}.conta>.acoes.icones button,.colunas .conta>.acoes.icones button{width:34px;height:27px;font-size:13px;border-radius:9px}
 .conta small.data{color:var(--fraco)}
+/* Fundo verde esmeralda com cifrões espalhados. */
+header{background:#0f4a3c}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='250' height='260' fill='%23e2c275' fill-opacity='.11' font-family='Georgia,serif' font-weight='700' text-anchor='middle'><text x='28' y='46' font-size='34' transform='rotate(-18 28 46)'>$</text><text x='132' y='30' font-size='22' transform='rotate(14 132 30)'>$</text><text x='96' y='116' font-size='44' transform='rotate(8 96 116)'>$</text><text x='196' y='98' font-size='26' transform='rotate(-12 196 98)'>$</text><text x='40' y='178' font-size='24' transform='rotate(20 40 178)'>$</text><text x='164' y='192' font-size='36' transform='rotate(-6 164 192)'>$</text><text x='220' y='236' font-size='20' transform='rotate(16 220 236)'>$</text><text x='84' y='238' font-size='28' transform='rotate(-22 84 238)'>$</text></svg>"),linear-gradient(165deg,#0f4a3c,#0a2b25 60%,#06150f)}
+:root{--card:#06150f}.card,.colunas .card{border-color:var(--cor)}
+.topo-inicio{position:relative}.topo-inicio .grande{padding-right:132px;white-space:nowrap}
+.moedas{position:absolute;right:14px;bottom:24px;width:130px;height:136px;pointer-events:none}
+.moeda{animation:cai .45s cubic-bezier(.3,1.4,.6,1) backwards}
+@keyframes cai{from{transform:translateY(-70px);opacity:0}}
+@media(max-width:400px){.topo-inicio .grande{font-size:34px;padding-right:112px}.moedas{width:120px;height:126px;right:6px}}
+@media(prefers-reduced-motion:reduce){.moeda{animation:none}}
+/* Título do app: moeda com cifrão, "Meu Rolê" dourado e "Financeiro" espaçado embaixo. */
+.topo h1.marca-app{display:flex;align-items:center;gap:9px;margin:0}
+.moeda-logo{flex:none;width:42px;height:42px;filter:drop-shadow(0 3px 5px #0009)}
+/* Um reflexo passa pela moeda de vez em quando. */
+.brilho{animation:reflexo 4s ease-in-out infinite}
+@keyframes reflexo{0%,65%{transform:translateX(0)}100%{transform:translateX(90px)}}
+@media(prefers-reduced-motion:reduce){.brilho{animation:none}}
+.marca-app span{display:flex;flex-direction:column;line-height:1}
+.marca-app b{font:italic 700 21px Georgia,'Times New Roman',serif;white-space:nowrap;background:linear-gradient(180deg,#fff0b8,#e2c275 50%,#b98d30);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:3px}
+.marca-app small{font:600 9.5px system-ui,Segoe UI,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:var(--fraco);margin-top:3px}

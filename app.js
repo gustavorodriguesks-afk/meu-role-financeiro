@@ -271,7 +271,7 @@ const telas = {
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
-    return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Trabalho')}</div>` + (l.map(t => {
+    return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Trabalho')}</div>` + (window.avisoAgenda?.() ?? '') + (l.map(t => {
       const r = recebido(t), f = t.total - r;
       return `<div class="card"><div class="linha"><div>${esc(t.cliente)}<small>${esc(t.desc)} · ${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}</small></div>
         <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
@@ -431,52 +431,26 @@ function formConta(c) {
     });
 }
 
-// Gera um convite .ics, que a agenda do próprio aparelho abre (sessão de 2 horas; sem horário, o dia inteiro). Falta só confirmar lá.
-function conviteAgenda(t) {
-  const d2 = n => String(n).padStart(2, '0');
-  const dia = d => `${d.getFullYear()}${d2(d.getMonth() + 1)}${d2(d.getDate())}`;
-  const hora = d => `${dia(d)}T${d2(d.getHours())}${d2(d.getMinutes())}00`;
-  const ini = new Date(`${t.data}T${t.hora || '12:00'}`), fim = new Date(ini);
-  if (t.hora) fim.setHours(fim.getHours() + 2); else fim.setDate(fim.getDate() + 1);
-  const txt = v => v.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meu Role Financeiro//PT', 'BEGIN:VEVENT',
-    `UID:${t.data}-${encodeURIComponent(t.cliente)}@meu-role`,
-    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
-    t.hora ? `DTSTART:${hora(ini)}` : `DTSTART;VALUE=DATE:${dia(ini)}`,
-    t.hora ? `DTEND:${hora(fim)}` : `DTEND;VALUE=DATE:${dia(fim)}`,
-    'SUMMARY:' + txt('Tatuagem - ' + t.cliente),
-    'DESCRIPTION:' + txt([t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n')),
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Sessão', 'TRIGGER:-PT2H', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
-}
-
-function abrirAgenda(t) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([conviteAgenda(t)], { type: 'text/calendar;charset=utf-8' }));
-  a.download = `sessao-${t.data}.ics`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-
 function formTrab(t) {
   abrir(t ? 'Editar trabalho' : 'Novo trabalho',
     campo('cliente', 'Cliente', t?.cliente, 'required') + campo('desc', 'Tatuagem', t?.desc) +
     dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data da sessão', t?.data || dataPadrao(), 'type="date" required') +
     campo('hora', 'Horário da sessão', t?.hora || '', 'type="time"') +
-    `<label class="marca"><input type="checkbox" name="agenda" ${t ? '' : 'checked'}> Colocar na agenda do aparelho ao salvar</label>` +
+    `<label class="marca"><input type="checkbox" name="agenda" ${!t || t.agenda ? 'checked' : ''}> Manter na minha Agenda do Google</label>` +
     (t ? '' : campo('sinal', 'Sinal recebido hoje (opcional)', '', 'inputmode="decimal" placeholder="0,00"') + listaMeio()),
     d => {
       const total = centavos(d.total), sinal = d.sinal?.trim() ? centavos(d.sinal) : 0;
       if (valorOk(total)) return valorOk(total);
       if (!(sinal >= 0) || sinal > total) return 'O sinal precisa ser um valor de 0 até o total.';
-      const dados = { cliente: d.cliente.trim(), desc: d.desc.trim(), total, data: d.data, hora: d.hora };
-      if (d.agenda) abrirAgenda(dados);
+      const dados = { cliente: d.cliente.trim(), desc: d.desc.trim(), total, data: d.data, hora: d.hora, agenda: !!d.agenda };
+      const id = t?.id || uid();
+      // Marcado: cria ou atualiza. Desmarcado em quem já estava na agenda: tira de lá.
+      if (dados.agenda || t?.agenda) window.agendar?.(id, dados.agenda ? dados : null);
       // Trocar o nome do cliente também corrige as linhas dele no Extrato.
       if (t) {
         db.lanc.filter(l => l.trabalhoId === t.id).forEach(l => l.desc = l.cat + ' - ' + dados.cliente);
         return void Object.assign(t, dados);
       }
-      const id = uid();
       db.trabalhos.push({ id, ...dados });
       if (sinal) db.lanc.push({ id: uid(), trabalhoId: id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Sinal', valor: sinal, desc: 'Sinal - ' + dados.cliente, data: hoje() });
     });
@@ -505,13 +479,13 @@ function formMeta(m) {
 
 /* ---------- ações ---------- */
 function apagar(colecao, id, pergunta) {
-  // O app não consegue mexer na agenda do aparelho: a pergunta lembra de tirar de lá a sessão que ainda não passou.
-  const t = colecao === 'trabalhos' && achar('trabalhos', id);
-  if (t && t.data >= hoje()) pergunta += `\n\nApague também na sua agenda: ${t.cliente}, ${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}.`;
+  const agendado = colecao === 'trabalhos' && achar('trabalhos', id)?.agenda;
+  if (agendado) pergunta += '\n\nA sessão também sai da sua Agenda do Google.';
   if (!confirm(pergunta)) return;
   db[colecao] = db[colecao].filter(x => x.id !== id);
   // Sinal e pagamentos de um trabalho saem do Extrato junto com ele.
   if (colecao === 'trabalhos') db.lanc = db.lanc.filter(l => l.trabalhoId !== id);
+  if (agendado) window.agendar?.(id, null);
   salvar();
 }
 
@@ -593,7 +567,12 @@ const acoes = {
   },
   desfazerConta: (_, id) => apagar('lanc', id, 'Desfazer o pagamento?'),
   novoTrab: () => formTrab(),
-  agendaTrab: (_, id) => abrirAgenda(achar('trabalhos', id)),
+  agendaTrab: (_, id) => {
+    const t = achar('trabalhos', id);
+    t.agenda = true;
+    window.agendar?.(id, t);
+    salvar();
+  },
   editarTrab: (_, id) => formTrab(achar('trabalhos', id)),
   apagarTrab: (_, id) => apagar('trabalhos', id, 'Apagar este trabalho? O sinal e os pagamentos dele também saem do Extrato.'),
   receber: (_, id) => {

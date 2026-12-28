@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f0e0c">
+<title>Meu Rolê Financeiro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="topo">
+    <h1>Meu Rolê Financeiro</h1>
+    <div class="mes">
+      <button data-a="mes" data-v="-1" aria-label="Mês anterior">‹</button>
+      <span id="mesNome"></span>
+      <button data-a="mes" data-v="1" aria-label="Próximo mês">›</button>
+      <button data-a="mesAtual" title="Voltar ao mês atual" aria-label="Voltar ao mês atual">↻</button>
+    </div>
+  </div>
+</header>
+<main id="tela"></main>
+<nav id="abas"></nav>
+<dialog id="modal"><form id="form"></form></dialog>
+<script src="app.js"></script>
+<script src="nota.js"></script>
+</body>
+</html>

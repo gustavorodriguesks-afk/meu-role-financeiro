@@ -431,22 +431,31 @@ function formConta(c) {
     });
 }
 
-// Abre a agenda do Google já preenchida (sessão de 2 horas; sem horário, o dia inteiro). Falta só tocar em Salvar lá.
+// Gera um convite .ics, que a agenda do próprio aparelho abre (sessão de 2 horas; sem horário, o dia inteiro). Falta só confirmar lá.
+function conviteAgenda(t) {
+  const d2 = n => String(n).padStart(2, '0');
+  const dia = d => `${d.getFullYear()}${d2(d.getMonth() + 1)}${d2(d.getDate())}`;
+  const hora = d => `${dia(d)}T${d2(d.getHours())}${d2(d.getMinutes())}00`;
+  const ini = new Date(`${t.data}T${t.hora || '12:00'}`), fim = new Date(ini);
+  if (t.hora) fim.setHours(fim.getHours() + 2); else fim.setDate(fim.getDate() + 1);
+  const txt = v => v.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meu Role Financeiro//PT', 'BEGIN:VEVENT',
+    `UID:${t.data}-${encodeURIComponent(t.cliente)}@meu-role`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    t.hora ? `DTSTART:${hora(ini)}` : `DTSTART;VALUE=DATE:${dia(ini)}`,
+    t.hora ? `DTEND:${hora(fim)}` : `DTEND;VALUE=DATE:${dia(fim)}`,
+    'SUMMARY:' + txt('Tatuagem - ' + t.cliente),
+    'DESCRIPTION:' + txt([t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n')),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Sessão', 'TRIGGER:-PT2H', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
 function abrirAgenda(t) {
-  const dia = t.data.replaceAll('-', '');
-  let quando;
-  if (t.hora) {
-    const fim = new Date(`${t.data}T${t.hora}`);
-    fim.setHours(fim.getHours() + 2);
-    const d2 = n => String(n).padStart(2, '0');
-    quando = `${dia}T${t.hora.replace(':', '')}00/${fim.getFullYear()}${d2(fim.getMonth() + 1)}${d2(fim.getDate())}T${d2(fim.getHours())}${d2(fim.getMinutes())}00`;
-  } else {
-    const prox = new Date(t.data + 'T12:00');
-    prox.setDate(prox.getDate() + 1);
-    quando = `${dia}/${prox.toISOString().slice(0, 10).replaceAll('-', '')}`;
-  }
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: 'Tatuagem - ' + t.cliente, dates: quando, details: [t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n') });
-  window.open('https://calendar.google.com/calendar/render?' + q, '_blank', 'noopener');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conviteAgenda(t)], { type: 'text/calendar;charset=utf-8' }));
+  a.download = `sessao-${t.data}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 function formTrab(t) {
@@ -454,7 +463,7 @@ function formTrab(t) {
     campo('cliente', 'Cliente', t?.cliente, 'required') + campo('desc', 'Tatuagem', t?.desc) +
     dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data da sessão', t?.data || dataPadrao(), 'type="date" required') +
     campo('hora', 'Horário da sessão', t?.hora || '', 'type="time"') +
-    `<label class="marca"><input type="checkbox" name="agenda" ${t ? '' : 'checked'}> Abrir na minha agenda do Google ao salvar</label>` +
+    `<label class="marca"><input type="checkbox" name="agenda" ${t ? '' : 'checked'}> Colocar na agenda do aparelho ao salvar</label>` +
     (t ? '' : campo('sinal', 'Sinal recebido hoje (opcional)', '', 'inputmode="decimal" placeholder="0,00"') + listaMeio()),
     d => {
       const total = centavos(d.total), sinal = d.sinal?.trim() ? centavos(d.sinal) : 0;

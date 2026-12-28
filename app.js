@@ -171,12 +171,12 @@ function colunaCartao(nome, m) {
 const emojiConta = nome => /moto/i.test(nome) ? '🏍️' : /internet|wi-?fi/i.test(nome) ? '🌐' : /\bdas\b|\bmei\b|imposto/i.test(nome) ? '🧾' : '📄';
 function itemConta(c) {
   const comDesconto = !c.pago && c.desconto && hoje() < c.venc;
-  const aviso = !c.pago && c.desconto ? `<small class="${comDesconto ? 'pos' : ''}">${c.desconto}% de desconto pagando antes de ${dataBR(c.venc)}${comDesconto ? '' : ' (prazo passou)'}</small>` : '';
-  const parcela = c.repete && c.fim ? `<small class="data pos">Parcela ${mesesEntre(c.inicio, c.venc) + 1} de ${mesesEntre(c.inicio, c.fim) + 1} · termina em ${c.fim.slice(5)}/${c.fim.slice(0, 4)}</small>` : '';
+  const aviso = !c.pago && c.desconto ? `<small>${c.desconto}% de desconto pagando antes de ${dataBR(c.venc)}${comDesconto ? '' : ' (prazo passou)'}</small>` : '';
+  const parcela = c.repete && c.fim ? `<small class="data">Parcela ${mesesEntre(c.inicio, c.venc) + 1} de ${mesesEntre(c.inicio, c.fim) + 1} · termina em ${c.fim.slice(5)}/${c.fim.slice(0, 4)}</small>` : '';
   const atrasada = !c.pago && c.venc < hoje();
   const quando = c.pago ? 'Paga' : atrasada ? 'Atrasada' : c.venc === hoje() ? 'Vence hoje' : 'A vencer';
   return `<div class="card conta"><div class="linha"><div><span class="emoji">${emojiConta(c.nome)}</span> ${esc(c.nome)}
-    <small class="${atrasada ? 'neg' : c.pago ? 'pos' : ''}">${quando} · ${dataBR(c.venc)} · ${AREAS[c.area] || ''}</small>${parcela}${aviso}</div>
+    <small class="${atrasada ? 'neg' : ''}">${quando} · ${dataBR(c.venc)} · ${AREAS[c.area] || ''}</small>${parcela}${aviso}</div>
     <b class="valor">${brl(c.pago ? c.pago.valor : valorConta(achar('contas', c.id), c.venc, hoje()))}</b></div>
     <div class="acoes icones">${c.pago
       ? `<button class="paga" data-a="desfazerConta" data-id="${esc(c.pago.id)}" title="Paga (toque para desfazer)" aria-label="Desfazer pagamento">✓</button>`

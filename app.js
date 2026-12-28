@@ -215,6 +215,8 @@ const telas = {
     const resto = agora ? saldo - totalVem : disponivel;
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
+    // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
+    const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico : 0;
     return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${'Meu saldo'}</small>
       <div class="grande ${livre < 0 ? 'neg' : ''}">${brl(livre)}</div>
@@ -223,7 +225,7 @@ const telas = {
       `<div class="card saldo">${agora ? `<button class="lapis" data-a="ajustarSaldo" data-v="${k}" aria-label="Editar dinheiro ${MEIOS[k].toLowerCase()}">✎</button>` : ''}
       <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${brl(v)}</b></div>`).join('')}</div>
     <h2>Balanço do mês</h2><div class="balanco"><div class="card">
-      ${linha('Dinheiro que tenho', brl(saldo), saldo < 0 ? 'neg' : '')}
+      ${linha('Último mês', brl(sobrou), sobrou < 0 ? 'neg' : '')}
       ${linha('Disponível', brl(disponivel), disponivel < 0 ? 'neg' : 'pos')}
       ${previsao ? '<hr>' + linha('Contas', brl(vemAi)) + linha('Cartões', brl(cartaoVem)) + linha(futuro ? 'Total do mês' : 'Total mês que vem', brl(totalVem)) : ''}</div>
     <div class="card resto"><small>${resto < 0 ? 'Quanto falta' : 'Quanto sobra'}</small><b class="${resto < 0 ? 'neg' : 'pos'}">${brl(Math.abs(resto))}</b></div></div>

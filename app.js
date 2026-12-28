@@ -2,7 +2,7 @@
 const CHAVE = 'meucaixa.v1';
 const vazio = () => ({ lanc: [], contas: [], trabalhos: [], limites: [], metas: [], fixos: [], fechados: {} });
 const CATS = {
-  entrada: { pessoal: ['Salário', 'Extra', 'Outros'], estudio: ['Tatuagem', 'Sinal', 'Outros'] },
+  entrada: { pessoal: ['Outros'], estudio: ['Tatuagem', 'Sinal'] },
   saida: {
     pessoal: ['Mercado', 'Moradia', 'Contas da casa', 'Transporte', 'Alimentação', 'Lanches e besteiras', 'Saúde', 'Lazer', 'Assinaturas', 'Outros'],
     estudio: ['Material', 'Aluguel do estúdio', 'Equipamento', 'Divulgação', 'Assinaturas', 'Impostos', 'Outros']
@@ -53,6 +53,8 @@ let aba = 'inicio', mes = hoje().slice(0, 7);
 // A aba Contas abre no mês seguinte ao de hoje, como a fatura aberta na aba Cartão.
 const mesSeguinte = () => somaMes(hoje().slice(0, 7) + '-01', 1).slice(0, 7);
 let mesContas = '';
+// A lista da Letícia fica fechada até tocar na setinha, e continua aberta depois de marcar uma conta.
+let leticiaAberta = false;
 
 // Já deixa lançados os próximos 12 meses; a janela anda sozinha com o tempo.
 function gerarFixos() {
@@ -80,7 +82,9 @@ const doMes = m => db.lanc.filter(l => l.data.startsWith(m));
 const tipoDe = (l, t) => l.filter(x => x.tipo === t);
 // Dinheiro até hoje; o ajuste inicial só entra na visão que junta tudo.
 const saldoAte = lista => {
-  const l = lista.filter(x => x.data <= hoje());
+  // Com o mês anterior finalizado antes da hora, o mês em andamento já conta inteiro.
+  const adiantado = mesAtivo() > hoje().slice(0, 7);
+  const l = lista.filter(x => x.data <= hoje() || (adiantado && x.data.slice(0, 7) <= mesAtivo()));
   return soma(tipoDe(l, 'entrada')) - soma(tipoDe(l, 'saida')) - soma(tipoDe(l, 'fatura'));
 };
 // Lançamentos antigos, sem o campo, contam como digital.
@@ -131,6 +135,8 @@ const itensAbertos = new Set();
 const seta = l => l.itens?.length ? `<button type="button" class="seta" data-a="verItens" data-id="${esc(l.id)}" aria-label="Ver itens da nota">${itensAbertos.has(l.id) ? '▾' : '▸'}</button> ` : '';
 const linhasItens = l => itensAbertos.has(l.id) ? (l.itens || []).map(i => `<tr class="do-item"><td></td><td class="item">${esc(i.nome)}</td><td></td><td class="n">${i.valor ? num(i.valor) : ''}</td><td></td></tr>`).join('') : '';
 function planilha(lista, total = saidas(lista)) {
+  // Só no Extrato: lixeira em cada linha, para apagar sem abrir o lançamento.
+  const lixo = aba === 'lanc';
   const linhas = lista.map(l => {
     const ent = l.tipo === 'entrada';
     const grupo = l.parcelas ? db.lanc.filter(x => x.grupo === l.grupo) : [];
@@ -140,10 +146,10 @@ function planilha(lista, total = saidas(lista)) {
       <td class="item">${seta(l)}${esc(l.desc || l.cat)}<small>${l.area ? AREAS[l.area] + ' · ' : ''}${meio}</small></td>
       <td>${l.parcelas ? l.parcela + '/' + l.parcelas : l.fixoId ? 'Fixo' : ''}</td>
       <td class="n ${ent ? 'pos' : ''}">${ent ? '+' : ''}${num(l.valor)}</td>
-      <td class="n">${l.parcelas ? num(soma(grupo) + l.antes) : ''}</td></tr>` + linhasItens(l);
+      <td class="n">${l.parcelas ? num(soma(grupo) + l.antes) : ''}</td>${lixo ? `<td class="lixo"><button data-a="apagarLanc" data-id="${esc(l.id)}" title="Apagar" aria-label="Apagar">🗑️</button></td>` : ''}</tr>` + (lixo ? linhasItens(l).replaceAll('</tr>', '<td></td></tr>') : linhasItens(l));
   }).join('');
-  return `<table class="planilha"><thead><tr><th>Data</th><th>Gasto</th><th>Parc.</th><th class="n">Valor</th><th class="n">Total</th></tr></thead>
-    <tbody>${linhas}</tbody><tfoot><tr><td colspan="3">Soma dos gastos</td><td class="n">${num(total)}</td><td></td></tr></tfoot></table>
+  return `<table class="planilha"><thead><tr><th>Data</th><th>Gasto</th><th>Parc.</th><th class="n">Valor</th><th class="n">Total</th>${lixo ? '<th></th>' : ''}</tr></thead>
+    <tbody>${linhas}</tbody><tfoot><tr><td colspan="3">Soma dos gastos</td><td class="n">${num(total)}</td><td></td>${lixo ? '<td></td>' : ''}</tr></tfoot></table>
     <small>Valores em R$. Toque numa linha para editar ou apagar.</small>`;
 }
 
@@ -204,15 +210,15 @@ const telas = {
     gastos.forEach(x => cats[x.cat] = (cats[x.cat] || 0) + x.valor);
     const ordem = Object.entries(cats).sort((a, b) => b[1] - a[1]);
 
-    // No mês em andamento: o que o mês que vem já tem de contas suas e dos dois cartões.
+    // No mês em andamento: o que ainda falta pagar nele, de contas suas e dos dois cartões (baixa a cada visto).
     // Mês que ainda não chegou já mostra o que está comprometido nele.
-    const futuro = mes > esteMes, previsao = agora || futuro, seguinte = futuro ? mes : proximoMes(mes);
-    const vemAi = previsao ? contasDoMes(seguinte).filter(c => !c.pago && !c.leticia).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
-    const cartaoVem = previsao ? CARTOES.reduce((t, n) => t + faturaAberta(seguinte, n), 0) : 0, totalVem = vemAi + cartaoVem;
+    const futuro = mes > esteMes, previsao = agora || futuro;
+    const vemAi = previsao ? contasDoMes(mes).filter(c => !c.pago && !c.leticia).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
+    const cartaoVem = previsao ? CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : 0, totalVem = vemAi + cartaoVem;
     // No mês que vem, o balanço já desconta contas e cartões dele; o número grande do topo continua zerado.
     const disponivel = livre - (futuro ? totalVem : 0);
-    // O que sobra ou falta depois de pagar o total mostrado no balanço.
-    const resto = agora ? saldo - totalVem : disponivel;
+    // No mês atual, sobra ou falta conta só o que é dele: contas em aberto e faturas que vencem nele. O mês que vem só pesa quando chegar.
+    const resto = agora ? livre - CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : disponivel;
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
@@ -226,8 +232,9 @@ const telas = {
       <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${brl(v)}</b></div>`).join('')}</div>
     <h2>Balanço do mês</h2><div class="balanco"><div class="card">
       ${linha('Último mês', brl(sobrou), sobrou < 0 ? 'neg' : '')}
+      ${linha('Mês atual', brl(ent - sai), ent < sai ? 'neg' : '')}
       ${linha('Meu saldo', brl(saldo), saldo < 0 ? 'neg' : 'pos')}
-      ${previsao ? '<hr>' + linha('Contas', brl(vemAi)) + linha('Cartões', brl(cartaoVem)) + linha(futuro ? 'Total do mês' : 'Total mês que vem', brl(totalVem)) : ''}</div>
+      ${previsao ? '<hr>' + linha('Contas fixas', brl(vemAi)) + linha('Cartões', brl(cartaoVem)) + linha('Total do mês', brl(totalVem)) : ''}</div>
     <div class="card resto"><small>${resto < 0 ? 'Quanto falta' : 'Quanto sobra'}</small><b class="${resto < 0 ? 'neg' : 'pos'}">${brl(Math.abs(resto))}</b></div></div>
     <div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>
@@ -265,11 +272,10 @@ const telas = {
   contas() {
     const todas = contasDoMes(mesContas);
     const total = v => brl(v.reduce((t, x) => t + (x.pago ? x.pago.valor : valorConta(achar('contas', x.id), x.venc, hoje())), 0));
-    const divisao = (leticia, rotulo) => {
-      const c = todas.filter(x => !!x.leticia === leticia);
-      return `<div><h2>${rotulo}<br>${total(c)}</h2>${c.map(itemConta).join('') || nada('Nenhuma conta.')}</div>`;
-    };
-    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div><div class="colunas">${divisao(false, 'Do meu saldo')}${divisao(true, 'Letícia')}</div>`;
+    const meu = todas.filter(x => !x.leticia), dela = todas.filter(x => x.leticia);
+    const itens = c => c.map(itemConta).join('') || nada('Nenhuma conta.');
+    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div><h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
+      <details class="dela" ${leticiaAberta ? 'open' : ''} ontoggle="leticiaAberta = this.open"><summary>Letícia · ${total(dela)}</summary>${itens(dela)}</details>`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
@@ -299,6 +305,12 @@ const listaArea = atual => {
   const marcada = atual || 'pessoal';
   return `<fieldset><legend>É do pessoal ou do estúdio?</legend>${['pessoal', 'estudio'].map(k =>
     `<label><input type="radio" name="area" value="${k}" ${k === marcada ? 'checked' : ''}><span>${AREAS[k]}</span></label>`).join('')}</fieldset>`;
+};
+// Escolha em botões lado a lado, no lugar da lista que abre.
+const botoes = (nome, rotulo, opcoes, atual) => {
+  const marcada = atual || opcoes[0][0];
+  return `<fieldset class="botoes"><legend>${rotulo}</legend>${opcoes.map(([v, t]) =>
+    `<label><input type="radio" name="${nome}" value="${v}" ${v === marcada ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>`;
 };
 const listaMeio = atual => lista('meio', 'Dinheiro', Object.entries(MEIOS), atual || 'digital');
 const dataPadrao = () => hoje().startsWith(mes) || mes === mesAtivo() ? hoje() : mes + '-01';
@@ -357,8 +369,10 @@ function editarLanc(l, dados, data, parcelas) {
 }
 
 function formLanc(l, meio) {
+  // Compra no cartão só se lança (e se edita) pela aba Cartão; o resto é digital ou físico, sem parcelas.
+  const doCartao = l ? meioDe(l) === 'cartao' : meio === 'cartao';
   abrir(l ? 'Editar lançamento' : 'Novo lançamento',
-    lista('tipo', 'Tipo', [['saida', 'Saída'], ['entrada', 'Entrada']], l?.tipo) + listaArea(l?.area) + lista('meio', 'Como pagou', [...Object.entries(MEIOS), ['cartao', 'Cartão de crédito']], l ? meioDe(l) : meio || 'digital') +
+    botoes('tipo', 'Tipo', [['saida', 'Saída'], ['entrada', 'Entrada']], l?.tipo) + listaArea(l?.area) + botoes('meio', 'Como pagou', [...Object.entries(MEIOS), ['cartao', 'Cartão']], l ? meioDe(l) : meio || 'digital') +
     dinheiro('valor', 'Valor', l?.valor) +
     (l ? '' : '<label class="marca"><input type="checkbox" name="fixo"> Gasto fixo (repete todo mês, sem parcelas)</label>') +
     (l && (l.fixoId || (l.grupo && !l.parcelas)) ? '' : campo('parcelas', 'Parcelas (ex.: 3, ou 2/3 se já está na 2ª)', l?.parcelas ? l.parcela + '/' + l.parcelas : 1, 'autocomplete="off" required') + '<p id="total" class="total"></p>') +
@@ -367,13 +381,13 @@ function formLanc(l, meio) {
     lista('cartao', 'Qual cartão', CARTOES.map(c => [c, c]), l && cartaoDe(l)),
     d => {
       const fixo = !l && d.meio === 'cartao' && !!d.fixo;
-      const valor = centavos(d.valor), [atual, n] = fixo || d.parcelas === undefined ? [1, 1] : lerParcelas(d.parcelas) || [];
+      const valor = centavos(d.valor), [atual, n] = fixo || d.tipo === 'entrada' || (!doCartao && !l?.parcelas) || d.parcelas === undefined ? [1, 1] : lerParcelas(d.parcelas) || [];
       if (valorOk(valor)) return valorOk(valor);
       if (!n) return 'Em parcelas, digite 3 (nenhuma paga) ou 2/3 (está na 2ª de 3).';
       if (d.meio === 'cartao' && d.tipo !== 'saida') return 'No cartão só entra gasto. Escolha Saída.';
       if (d.meio === 'cartao') mesFatura = faturaDe(d.data);
       const base = { tipo: d.tipo, meio: d.meio, area: d.area, cat: d.cat, cartao: d.meio === 'cartao' ? d.cartao : '' };
-      if (l) return void editarLanc(l, { ...base, valor, desc: d.desc.trim() }, d.data, d.parcelas === undefined ? null : [atual, n]);
+      if (l) return void editarLanc(l, { ...base, valor, desc: d.desc.trim() }, d.data, d.tipo === 'entrada' || (!doCartao && !l?.parcelas) || d.parcelas === undefined ? null : [atual, n]);
       if (fixo) return void db.fixos.push({ id: uid(), inicio: d.data, n: 0, base: { ...base, valor, desc: d.desc.trim() } });
       const grupo = n > 1 ? uid() : undefined;
       // Só cria da parcela atual em diante; as anteriores já foram pagas.
@@ -386,26 +400,38 @@ function formLanc(l, meio) {
     });
   const f = $('#form'), sel = f.elements.cat;
   const atualizar = () => {
+    // Entrada do estúdio vem pela aba Clientes; aqui a entrada é sempre pessoal (só quem já era do estúdio continua podendo ser editado).
+    const soPessoal = f.elements.tipo.value === 'entrada' && !(l?.tipo === 'entrada' && l.area === 'estudio');
+    f.querySelector('input[name="area"]').closest('fieldset').hidden = soPessoal;
+    if (soPessoal) f.elements.area.value = 'pessoal';
     const op = [...CATS[f.elements.tipo.value][f.elements.area.value]];
     if (l && l.tipo === f.elements.tipo.value && l.area === f.elements.area.value && !op.includes(l.cat)) op.push(l.cat);
     sel.innerHTML = op.map(c => `<option ${c === l?.cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
   };
-  f.elements.tipo.onchange = atualizar;
+  f.elements.tipo.forEach(r => r.onchange = () => { atualizar(); mostrarCartao(); f.oninput?.(); });
   // A escolha do cartão só aparece quando o pagamento é no cartão.
   const mostrarCartao = () => {
+    // Entrada não é "paga" nem cai no cartão: só se escolhe onde o dinheiro entrou.
+    const entrada = f.elements.tipo.value === 'entrada', meios = f.elements.meio;
+    const opCartao = f.querySelector('input[name="meio"][value="cartao"]');
+    opCartao.disabled = opCartao.parentNode.hidden = !doCartao;
+    if (!doCartao && meios.value === 'cartao') meios.value = 'digital';
+    // No cartão é sempre uma saída no cartão: não há o que escolher.
+    f.querySelector('input[name="tipo"]').closest('fieldset').hidden = opCartao.closest('fieldset').hidden = doCartao;
+    opCartao.closest('fieldset').querySelector('legend').textContent = entrada ? 'Dinheiro' : 'Como pagou';
     const noCartao = f.elements.meio.value === 'cartao';
     f.elements.cartao.parentNode.hidden = !noCartao;
-    if (l) return;
-    f.elements.fixo.parentNode.hidden = !noCartao;
-    const fixo = noCartao && f.elements.fixo.checked;
-    f.elements.parcelas.parentNode.hidden = fixo;
-    $('#total').hidden = fixo;
+    if (!l) f.elements.fixo.parentNode.hidden = !noCartao;
+    // Entrada não tem parcelas; gasto fixo também não.
+    // Parcelas só no cartão (ou num lançamento antigo que já era parcelado).
+    const semParcelas = f.elements.tipo.value === 'entrada' || (!doCartao && !l?.parcelas) || (!l && noCartao && f.elements.fixo.checked);
+    if (f.elements.parcelas) f.elements.parcelas.parentNode.hidden = $('#total').hidden = semParcelas;
   };
-  f.elements.meio.onchange = mostrarCartao;
+  f.elements.meio.forEach(r => r.onchange = mostrarCartao);
   if (!l) f.elements.fixo.onchange = mostrarCartao;
   mostrarCartao();
   if (f.elements.parcelas) f.oninput = () => {
-    const [atual, n] = lerParcelas(f.elements.parcelas.value) || [1, 1], v = centavos(f.elements.valor.value);
+    const [atual, n] = (f.elements.tipo.value !== 'entrada' && lerParcelas(f.elements.parcelas.value)) || [1, 1], v = centavos(f.elements.valor.value);
     f.elements.valor.parentNode.firstChild.textContent = n > 1 ? 'Valor de cada parcela' : 'Valor';
     f.elements.data.parentNode.firstChild.textContent = atual > 1 ? 'Data da parcela atual' : 'Data do gasto ou da entrada';
     $('#total').textContent = n > 1 && v > 0 ? `Total da compra: ${n}x de ${brl(v)} = ${brl(v * n)}` : '';

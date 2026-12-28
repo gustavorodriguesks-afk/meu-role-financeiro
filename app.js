@@ -226,7 +226,7 @@ const telas = {
       <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${brl(v)}</b></div>`).join('')}</div>
     <h2>Balanço do mês</h2><div class="balanco"><div class="card">
       ${linha('Último mês', brl(sobrou), sobrou < 0 ? 'neg' : '')}
-      ${linha('Disponível', brl(disponivel), disponivel < 0 ? 'neg' : 'pos')}
+      ${linha('Meu saldo', brl(livre), livre < 0 ? 'neg' : 'pos')}
       ${previsao ? '<hr>' + linha('Contas', brl(vemAi)) + linha('Cartões', brl(cartaoVem)) + linha(futuro ? 'Total do mês' : 'Total mês que vem', brl(totalVem)) : ''}</div>
     <div class="card resto"><small>${resto < 0 ? 'Quanto falta' : 'Quanto sobra'}</small><b class="${resto < 0 ? 'neg' : 'pos'}">${brl(Math.abs(resto))}</b></div></div>
     <div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>

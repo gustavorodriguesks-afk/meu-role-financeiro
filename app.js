@@ -215,7 +215,7 @@ const telas = {
     const resto = agora ? saldo - totalVem : disponivel;
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
-    return `<div class="topo-inicio">${agora ? '<div class="oi">Oi, Gustavo 👋</div>' : ''}
+    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${'Meu saldo'}</small>
       <div class="grande ${livre < 0 ? 'neg' : ''}">${brl(livre)}</div>
       ${semSaldo && !fechado ? '' : `<div class="medidor"><i style="width:${usado}%"></i></div>`}</div>
@@ -505,6 +505,9 @@ function formMeta(m) {
 
 /* ---------- ações ---------- */
 function apagar(colecao, id, pergunta) {
+  // O app não consegue mexer na agenda do aparelho: a pergunta lembra de tirar de lá a sessão que ainda não passou.
+  const t = colecao === 'trabalhos' && achar('trabalhos', id);
+  if (t && t.data >= hoje()) pergunta += `\n\nApague também na sua agenda: ${t.cliente}, ${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}.`;
   if (!confirm(pergunta)) return;
   db[colecao] = db[colecao].filter(x => x.id !== id);
   // Sinal e pagamentos de um trabalho saem do Extrato junto com ele.

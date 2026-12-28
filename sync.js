@@ -72,6 +72,9 @@ async function ligarSync() {
   auth.onAuthStateChanged(conta, u => {
     parar?.();
     usuario = u;
+    // Primeiro nome da conta, guardado para a saudação aparecer mesmo sem internet.
+    const nome = u?.displayName?.trim().split(/\s+/)[0];
+    if (nome) localStorage.setItem('meucaixa.nome', nome); else localStorage.removeItem('meucaixa.nome');
     situacao = 'Conectando…';
     if (u) parar = fs.onSnapshot(nuvem.ref(u.uid), { includeMetadataChanges: true }, receber,
       () => dizer('Sem acesso à nuvem. Confira a internet.'));

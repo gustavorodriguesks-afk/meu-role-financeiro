@@ -361,7 +361,7 @@ function tocar(nome) {
       fonte.buffer = som;
       // A gravação da saída é bem baixa: sobe o volume dela sem estourar.
       const volume = audio.createGain();
-      volume.gain.value = nome === 'saida' ? 5 : 1;
+      volume.gain.value = { saida: 5, clique: .9 }[nome] || 1;
       fonte.connect(volume).connect(audio.destination);
       fonte.start();
     }).catch(() => delete sons[nome]);
@@ -369,21 +369,8 @@ function tocar(nome) {
 }
 const quantos = () => [tipoDe(db.lanc, 'entrada').length, db.lanc.filter(l => l.tipo !== 'entrada').length];
 
-// Clique curtinho em qualquer botão (visto, editar, finalizar, abas...).
-function somClique() {
-  try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.setValueAtTime(1500, t);
-    o.frequency.exponentialRampToValueAtTime(500, t + .04);
-    g.gain.setValueAtTime(.18, t);
-    g.gain.exponentialRampToValueAtTime(.001, t + .05);
-    o.connect(g).connect(audio.destination);
-    o.start(t);
-    o.stop(t + .05);
-  } catch { /* sem som, o app segue igual */ }
-}
+// Clique gostoso ("pop", gravado em som-clique.mp3) em qualquer botão: visto, editar, finalizar, abas...
+const somClique = () => tocar('clique');
 // Na fase de captura, para soar mesmo quando o botão redesenha a tela.
 document.addEventListener('click', e => { if (e.target.closest('button, summary, tr[data-a]')) somClique(); }, true);
 

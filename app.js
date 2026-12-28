@@ -271,13 +271,13 @@ const telas = {
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
-    return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Trabalho')}</div>` + (window.avisoAgenda?.() ?? '') + (l.map(t => {
+    return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Cliente')}</div>` + (window.avisoAgenda?.() ?? '') + (l.map(t => {
       const r = recebido(t), f = t.total - r;
-      return `<div class="card"><div class="linha"><div>${esc(t.cliente)}<small>${esc(t.desc)} · ${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}</small></div>
+      return `<div class="card"><div class="linha"><div>${esc(t.cliente)}<small>${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}</small></div>
         <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
         <small>Recebido ${brl(r)} de ${brl(t.total)}</small>${barra(Math.min(r, t.total), t.total)}
         <div class="acoes">${f > 0 ? botao('receber', t.id, 'Receber', 'ok') : ''}${botao('agendaTrab', t.id, '📅 Agenda')}${botao('editarTrab', t.id, 'Editar')}${botao('apagarTrab', t.id, 'Apagar')}</div></div>`;
-    }).join('') || nada('Cadastre um trabalho para controlar sinal e valor que falta.'));
+    }).join('') || nada('Cadastre um cliente para controlar sinal e valor que falta.'));
   }
 };
 
@@ -432,8 +432,8 @@ function formConta(c) {
 }
 
 function formTrab(t) {
-  abrir(t ? 'Editar trabalho' : 'Novo trabalho',
-    campo('cliente', 'Cliente', t?.cliente, 'required') + campo('desc', 'Tatuagem', t?.desc) +
+  abrir(t ? 'Editar cliente' : 'Novo cliente',
+    campo('cliente', 'Cliente', t?.cliente, 'required') +
     dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data da sessão', t?.data || dataPadrao(), 'type="date" required') +
     campo('hora', 'Horário da sessão', t?.hora || '', 'type="time"') +
     `<label class="marca"><input type="checkbox" name="agenda" ${!t || t.agenda ? 'checked' : ''}> Manter na minha Agenda do Google</label>` +
@@ -442,7 +442,7 @@ function formTrab(t) {
       const total = centavos(d.total), sinal = d.sinal?.trim() ? centavos(d.sinal) : 0;
       if (valorOk(total)) return valorOk(total);
       if (!(sinal >= 0) || sinal > total) return 'O sinal precisa ser um valor de 0 até o total.';
-      const dados = { cliente: d.cliente.trim(), desc: d.desc.trim(), total, data: d.data, hora: d.hora, agenda: !!d.agenda };
+      const dados = { cliente: d.cliente.trim(), desc: t?.desc || '', total, data: d.data, hora: d.hora, agenda: !!d.agenda };
       const id = t?.id || uid();
       // Marcado: cria ou atualiza. Desmarcado em quem já estava na agenda: tira de lá.
       if (dados.agenda || t?.agenda) window.agendar?.(id, dados.agenda ? dados : null);
@@ -574,7 +574,7 @@ const acoes = {
     salvar();
   },
   editarTrab: (_, id) => formTrab(achar('trabalhos', id)),
-  apagarTrab: (_, id) => apagar('trabalhos', id, 'Apagar este trabalho? O sinal e os pagamentos dele também saem do Extrato.'),
+  apagarTrab: (_, id) => apagar('trabalhos', id, 'Apagar este cliente? O sinal e os pagamentos dele também saem do Extrato.'),
   receber: (_, id) => {
     const t = achar('trabalhos', id), falta = t.total - recebido(t);
     abrir('Receber de ' + esc(t.cliente), dinheiro('valor', 'Valor recebido', falta) + listaMeio() + campo('data', 'Data', hoje(), 'type="date" required'), d => {

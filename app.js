@@ -181,14 +181,12 @@ function itemConta(c) {
 
 const telas = {
   inicio() {
-    // Os saldos são do mês escolhido: antes do começo do app e nos meses que ainda não chegaram, tudo zero.
+    // O saldo aparece em todos os meses; mês finalizado mostra como ficou no fechamento.
     const esteMes = mesAtivo(), agora = mes === esteMes, fechado = db.fechados[mes];
-    // O mês seguinte já recebe o que sobra do atual; os mais distantes continuam zerados.
-    const vemDoAtual = mes === proximoMes(esteMes);
-    const semSaldo = (mes > esteMes && !vemDoAtual) || mes < (db.saldosAplicados || hoje()).slice(0, 7);
+    const semSaldo = mes > esteMes || mes < (db.saldosAplicados || hoje()).slice(0, 7);
     const l = mes > esteMes ? [] : doMes(mes), ent = soma(tipoDe(l, 'entrada')), sai = saidas(l);
     // Mês que já passou mostra o dinheiro como ficou no fim dele.
-    const saldoNoMes = meio => fechado ? fechado[meio] : semSaldo ? 0 : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
+    const saldoNoMes = meio => fechado ? fechado[meio] : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
     const digital = saldoNoMes('digital'), fisico = saldoNoMes('fisico'), saldo = digital + fisico;
     const guardado = agora ? db.metas.reduce((s, m) => s + m.guardado, 0) : 0;
     const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.leticia));
@@ -218,8 +216,7 @@ const telas = {
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
-    const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico
-      : vemDoAtual ? Object.keys(MEIOS).reduce((t, m) => t + saldoDe(m) - saldoAte(db.lanc.filter(x => meioDe(x) === m && x.data.slice(0, 7) > esteMes)), 0) : 0;
+    const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico : 0;
     return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${'Meu saldo'}</small>
       <div class="grande ${saldo < 0 ? 'neg' : ''}">${brl(saldo)}</div>

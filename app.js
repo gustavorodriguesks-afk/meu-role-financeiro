@@ -273,10 +273,10 @@ const telas = {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
     return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Trabalho')}</div>` + (l.map(t => {
       const r = recebido(t), f = t.total - r;
-      return `<div class="card"><div class="linha"><div>${esc(t.cliente)}<small>${esc(t.desc)} · ${dataBR(t.data)}</small></div>
+      return `<div class="card"><div class="linha"><div>${esc(t.cliente)}<small>${esc(t.desc)} · ${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''}</small></div>
         <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
         <small>Recebido ${brl(r)} de ${brl(t.total)}</small>${barra(Math.min(r, t.total), t.total)}
-        <div class="acoes">${f > 0 ? botao('receber', t.id, 'Receber', 'ok') : ''}${botao('editarTrab', t.id, 'Editar')}${botao('apagarTrab', t.id, 'Apagar')}</div></div>`;
+        <div class="acoes">${f > 0 ? botao('receber', t.id, 'Receber', 'ok') : ''}${botao('agendaTrab', t.id, '📅 Agenda')}${botao('editarTrab', t.id, 'Editar')}${botao('apagarTrab', t.id, 'Apagar')}</div></div>`;
     }).join('') || nada('Cadastre um trabalho para controlar sinal e valor que falta.'));
   }
 };
@@ -431,16 +431,37 @@ function formConta(c) {
     });
 }
 
+// Abre a agenda do Google já preenchida (sessão de 2 horas; sem horário, o dia inteiro). Falta só tocar em Salvar lá.
+function abrirAgenda(t) {
+  const dia = t.data.replaceAll('-', '');
+  let quando;
+  if (t.hora) {
+    const fim = new Date(`${t.data}T${t.hora}`);
+    fim.setHours(fim.getHours() + 2);
+    const d2 = n => String(n).padStart(2, '0');
+    quando = `${dia}T${t.hora.replace(':', '')}00/${fim.getFullYear()}${d2(fim.getMonth() + 1)}${d2(fim.getDate())}T${d2(fim.getHours())}${d2(fim.getMinutes())}00`;
+  } else {
+    const prox = new Date(t.data + 'T12:00');
+    prox.setDate(prox.getDate() + 1);
+    quando = `${dia}/${prox.toISOString().slice(0, 10).replaceAll('-', '')}`;
+  }
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: 'Tatuagem - ' + t.cliente, dates: quando, details: [t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n') });
+  window.open('https://calendar.google.com/calendar/render?' + q, '_blank', 'noopener');
+}
+
 function formTrab(t) {
   abrir(t ? 'Editar trabalho' : 'Novo trabalho',
     campo('cliente', 'Cliente', t?.cliente, 'required') + campo('desc', 'Tatuagem', t?.desc) +
     dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data da sessão', t?.data || dataPadrao(), 'type="date" required') +
+    campo('hora', 'Horário da sessão', t?.hora || '', 'type="time"') +
+    `<label class="marca"><input type="checkbox" name="agenda" ${t ? '' : 'checked'}> Abrir na minha agenda do Google ao salvar</label>` +
     (t ? '' : campo('sinal', 'Sinal recebido hoje (opcional)', '', 'inputmode="decimal" placeholder="0,00"') + listaMeio()),
     d => {
       const total = centavos(d.total), sinal = d.sinal?.trim() ? centavos(d.sinal) : 0;
       if (valorOk(total)) return valorOk(total);
       if (!(sinal >= 0) || sinal > total) return 'O sinal precisa ser um valor de 0 até o total.';
-      const dados = { cliente: d.cliente.trim(), desc: d.desc.trim(), total, data: d.data };
+      const dados = { cliente: d.cliente.trim(), desc: d.desc.trim(), total, data: d.data, hora: d.hora };
+      if (d.agenda) abrirAgenda(dados);
       // Trocar o nome do cliente também corrige as linhas dele no Extrato.
       if (t) {
         db.lanc.filter(l => l.trabalhoId === t.id).forEach(l => l.desc = l.cat + ' - ' + dados.cliente);
@@ -560,6 +581,7 @@ const acoes = {
   },
   desfazerConta: (_, id) => apagar('lanc', id, 'Desfazer o pagamento?'),
   novoTrab: () => formTrab(),
+  agendaTrab: (_, id) => abrirAgenda(achar('trabalhos', id)),
   editarTrab: (_, id) => formTrab(achar('trabalhos', id)),
   apagarTrab: (_, id) => apagar('trabalhos', id, 'Apagar este trabalho? O sinal e os pagamentos dele também saem do Extrato.'),
   receber: (_, id) => {

@@ -183,7 +183,9 @@ const telas = {
   inicio() {
     // Os saldos são do mês escolhido: antes do começo do app e nos meses que ainda não chegaram, tudo zero.
     const esteMes = mesAtivo(), agora = mes === esteMes, fechado = db.fechados[mes];
-    const semSaldo = mes > esteMes || mes < (db.saldosAplicados || hoje()).slice(0, 7);
+    // O mês seguinte já recebe o que sobra do atual; os mais distantes continuam zerados.
+    const vemDoAtual = mes === proximoMes(esteMes);
+    const semSaldo = (mes > esteMes && !vemDoAtual) || mes < (db.saldosAplicados || hoje()).slice(0, 7);
     const l = mes > esteMes ? [] : doMes(mes), ent = soma(tipoDe(l, 'entrada')), sai = saidas(l);
     // Mês que já passou mostra o dinheiro como ficou no fim dele.
     const saldoNoMes = meio => fechado ? fechado[meio] : semSaldo ? 0 : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
@@ -216,24 +218,25 @@ const telas = {
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
-    const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico : 0;
+    const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico
+      : vemDoAtual ? Object.keys(MEIOS).reduce((t, m) => t + saldoDe(m) - saldoAte(db.lanc.filter(x => meioDe(x) === m && x.data.slice(0, 7) > esteMes)), 0) : 0;
     return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${'Meu saldo'}</small>
-      <div class="grande ${livre < 0 ? 'neg' : ''}">${brl(livre)}</div>
+      <div class="grande ${saldo < 0 ? 'neg' : ''}">${brl(saldo)}</div>
       ${semSaldo && !fechado ? '' : `<div class="medidor"><i style="width:${usado}%"></i></div>`}</div>
     <div class="duo">${Object.entries({ digital, fisico }).map(([k, v]) =>
       `<div class="card saldo">${agora ? `<button class="lapis" data-a="ajustarSaldo" data-v="${k}" aria-label="Editar dinheiro ${MEIOS[k].toLowerCase()}">✎</button>` : ''}
       <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${brl(v)}</b></div>`).join('')}</div>
     <h2>Balanço do mês</h2><div class="balanco"><div class="card">
       ${linha('Último mês', brl(sobrou), sobrou < 0 ? 'neg' : '')}
-      ${linha('Meu saldo', brl(livre), livre < 0 ? 'neg' : 'pos')}
+      ${linha('Meu saldo', brl(saldo), saldo < 0 ? 'neg' : 'pos')}
       ${previsao ? '<hr>' + linha('Contas', brl(vemAi)) + linha('Cartões', brl(cartaoVem)) + linha(futuro ? 'Total do mês' : 'Total mês que vem', brl(totalVem)) : ''}</div>
     <div class="card resto"><small>${resto < 0 ? 'Quanto falta' : 'Quanto sobra'}</small><b class="${resto < 0 ? 'neg' : 'pos'}">${brl(Math.abs(resto))}</b></div></div>
     <div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>
       ${linha('Sobrou e passou para ' + nomeMes(proximoMes(mes)), brl(saldo), saldo < 0 ? 'neg' : 'pos')}
       <div class="acoes">${botao('reabrirMes', '', 'Reabrir mês')}</div></div>`
-      : semSaldo ? '' : `<div class="finalizar">${botao('finalizarMes', '', 'Finalizar ' + nomeMes(mes).split(' ')[0], 'ok')}</div>`}
+      : semSaldo || mes > esteMes ? '' : `<div class="finalizar">${botao('finalizarMes', '', 'Finalizar ' + nomeMes(mes).split(' ')[0], 'ok')}</div>`}
     ${abertas.some(c => !c.leticia) ? '<h2>Contas para pagar</h2>' + abertas.filter(c => !c.leticia).map(itemConta).join('') : ''}
     <h2>Mês selecionado</h2><div class="duo"><div class="card"><small>Entradas</small><b class="pos">${brl(ent)}</b></div>
     <div class="card"><small>Saídas</small><b class="neg">${brl(sai)}</b></div></div>

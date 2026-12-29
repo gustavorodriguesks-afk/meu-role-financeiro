@@ -121,9 +121,10 @@ function contasAbertas() {
 }
 const recebido = t => soma(db.lanc.filter(l => l.trabalhoId === t.id));
 const pagamento = (c, m) => db.lanc.find(l => l.contaId === c.id && l.contaMes === m);
+const posicao = c => { const i = db.ordemContas?.indexOf(c.id) ?? -1; return i < 0 ? 1e6 : i; };
 const contasDoMes = m => db.contas.filter(c => c.repete ? m >= c.inicio && (!c.fim || m <= c.fim) : m === c.inicio)
   .map(c => ({ ...c, venc: somaMes(m + '-01', 0, c.dia), pago: pagamento(c, m) }))
-  .sort((a, b) => a.venc.localeCompare(b.venc));
+  .sort((a, b) => posicao(a) - posicao(b) || a.venc.localeCompare(b.venc));
 // Dinheiro ao lado do saldo: um saco a cada R$ 1.000 (até 10) e o restante em pilhas de moedinhas na frente, uma a cada R$ 50.
 // Abaixo de R$ 1.000 são só moedas, em quatro pilhas.
 function moedas(centavosSaldo) {
@@ -306,7 +307,7 @@ const telas = {
     const total = v => brl(v.reduce((t, x) => t + (x.pago ? x.pago.valor : valorConta(achar('contas', x.id), x.venc, hoje())), 0));
     const meu = todas.filter(x => !x.leticia), dela = todas.filter(x => x.leticia);
     const itens = c => c.map(itemConta).join('') || nada('Nenhuma conta.');
-    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div><h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
+    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
       <details class="dela" ${leticiaAberta ? 'open' : ''} ontoggle="leticiaAberta = this.open"><summary>Letícia · ${total(dela)}</summary>${itens(dela)}</details>`;
   },
   clientes() {
@@ -712,6 +713,69 @@ const acoes = {
     i.click();
   }
 };
+
+/* Segurar e arrastar os cards da aba Contas. Cada lista (a sua e a da Letícia) é ordenada separadamente. */
+let arraste = null;
+const idDoCard = card => card.querySelector('[data-a="editarConta"]').dataset.id;
+function moverCard() {
+  const { card, y, inicioY, inicioTopo } = arraste;
+  const puxado = () => y + scrollY - inicioY - (card.offsetTop - inicioTopo);
+  const centro = () => card.offsetTop + puxado() + card.offsetHeight / 2;
+  let v;
+  // Quem sai do lugar é o vizinho, para o card preso ao dedo nunca sair da tela.
+  while ((v = card.previousElementSibling)?.matches('.conta') && centro() < v.offsetTop + v.offsetHeight / 2) card.parentNode.insertBefore(v, card.nextSibling);
+  while ((v = card.nextElementSibling)?.matches('.conta') && centro() > v.offsetTop + v.offsetHeight / 2) card.parentNode.insertBefore(v, card);
+  card.style.transform = `translateY(${puxado()}px) scale(1.03)`;
+}
+function pegarCard() {
+  arraste.ativo = true;
+  arraste.inicioTopo = arraste.card.offsetTop;
+  arraste.card.classList.add('arrastando');
+  navigator.vibrate?.(25);
+  somClique();
+  // Perto do topo ou do rodapé a tela rola sozinha.
+  arraste.rolagem = setInterval(() => {
+    const passo = arraste.y < 110 ? -9 : arraste.y > innerHeight - 130 ? 9 : 0;
+    if (passo) { scrollBy(0, passo); moverCard(); }
+  }, 16);
+  moverCard();
+}
+function soltarCard() {
+  if (!arraste) return;
+  const { card, ativo, espera, rolagem } = arraste;
+  clearTimeout(espera);
+  clearInterval(rolagem);
+  arraste = null;
+  if (!ativo) return;
+  card.classList.remove('arrastando');
+  card.style.transform = '';
+  if (!card.isConnected) return;
+  const vistos = [...document.querySelectorAll('#tela .conta')].map(idDoCard);
+  // Contas de outros meses, que não estão na tela, ficam onde estavam.
+  const fila = [...db.contas].sort((a, b) => posicao(a) - posicao(b) || a.dia - b.dia).map(c => c.id);
+  let i = 0;
+  const nova = fila.map(id => vistos.includes(id) ? vistos[i++] : id);
+  if (nova.join() === fila.join()) return;
+  db.ordemContas = nova;
+  salvar();
+}
+document.addEventListener('pointerdown', e => {
+  const card = e.target.closest('.conta');
+  if (!card || e.button > 0 || e.target.closest('button')) return;
+  soltarCard();
+  arraste = { card, x: e.clientX, y: e.clientY, inicioY: e.clientY + scrollY, ativo: false, espera: setTimeout(pegarCard, 350) };
+});
+document.addEventListener('pointermove', e => {
+  if (!arraste) return;
+  // Mexeu antes da hora: era só rolagem.
+  if (!arraste.ativo && Math.hypot(e.clientX - arraste.x, e.clientY - arraste.y) > 8) return soltarCard();
+  arraste.y = e.clientY;
+  if (arraste.ativo) moverCard();
+});
+document.addEventListener('pointerup', soltarCard);
+document.addEventListener('pointercancel', soltarCard);
+document.addEventListener('touchmove', e => { if (arraste?.ativo) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.conta')) e.preventDefault(); });
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');

@@ -123,3 +123,6 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .marca-app span{display:flex;flex-direction:column;line-height:1}
 .marca-app b{font:italic 700 21px Georgia,'Times New Roman',serif;white-space:nowrap;background:linear-gradient(180deg,#fff0b8,#e2c275 50%,#b98d30);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:3px}
 .marca-app small{font:600 9.5px system-ui,Segoe UI,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:var(--fraco);margin-top:3px}
+/* Segurar e arrastar na aba Contas: sem selecionar texto ao segurar. */
+.card.conta{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.card.conta.arrastando{position:relative;z-index:5;box-shadow:0 10px 24px #000b;opacity:.96;cursor:grabbing}

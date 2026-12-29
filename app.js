@@ -392,7 +392,7 @@ const telas = {
       <div class="grande">${brl(total)}</div>
       <small>${[prazo, `${hoje() >= dia(fecha) ? 'fechou' : 'fecha'} em ${dataBR(dia(fecha)).slice(0, 5)}`].filter(Boolean).join(' · ')}</small>
       ${total ? `<div class="medidor"><i style="width:${Math.min(100, paga / total * 100)}%"></i></div><div class="linha"><small>Pago ${brl(paga)}</small><small>Falta ${brl(aberta)}</small></div>` : ''}
-      <div class="acoes">${botao('fotoNota', '', '📷 Foto da nota')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
+      <div class="acoes">${botao('fotoNota', '', '📷 Foto da nota', 'ok')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
     ${total ? resumo([['À vista', brl(total - fixos - parcelados)], ['Parcelados', brl(parcelados)], ['Fixos', brl(fixos)]]) : ''}
     ${proxima ? `<div class="card linha"><span>Próxima fatura<small>já comprometido</small></span><b class="valor">${brl(proxima)}</b></div>` : ''}
     <div class="colunas cartoes">${CARTOES.map(n => colunaCartao(n, mesFatura)).join('')}</div>`;

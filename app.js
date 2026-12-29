@@ -390,7 +390,7 @@ const telas = {
     const prazo = situacao === 'Paga' || !total ? '' : hoje() < dia(fecha) ? `Fecha ${emQuanto(dia(fecha))}` : `${diasAte(dia(vence)) < 0 ? 'Venceu' : 'Vence'} ${emQuanto(dia(vence))}`;
     return `<div class="card fatura"><div class="linha"><small>Fatura que vence em ${dataBR(dia(vence)).slice(0, 5)}</small>${situacao ? `<span class="selo-status ${situacao === 'Paga' ? 'bom' : situacao === 'Atrasada' ? 'ruim' : ''}">${situacao}</span>` : ''}</div>
       <div class="grande">${brl(total)}</div>
-      <small>${[prazo, `${hoje() >= dia(fecha) ? 'fechou' : 'fecha'} em ${dataBR(dia(fecha)).slice(0, 5)}`].filter(Boolean).join(' · ')}</small>
+      <small>${prazo.startsWith('Fecha') ? `${prazo}, no dia ${dataBR(dia(fecha)).slice(0, 5)}` : [prazo, `${hoje() >= dia(fecha) ? 'fechou' : 'fecha'} em ${dataBR(dia(fecha)).slice(0, 5)}`].filter(Boolean).join(' · ')}</small>
       ${total ? `<div class="medidor"><i style="width:${Math.min(100, paga / total * 100)}%"></i></div><div class="linha"><small>Pago ${brl(paga)}</small><small>Falta ${brl(aberta)}</small></div>` : ''}
       <div class="acoes">${botao('fotoNota', '', '📷 Foto da nota', 'ok')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
     ${total ? resumo([['À vista', brl(total - fixos - parcelados)], ['Parcelados', brl(parcelados)], ['Fixos', brl(fixos)]]) : ''}

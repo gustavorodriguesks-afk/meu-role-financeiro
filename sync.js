@@ -38,7 +38,7 @@ function evento(t) {
   if (t.hora) fim.setHours(fim.getHours() + 2); else fim.setDate(fim.getDate() + 1);
   const dia = d => `${d.getFullYear()}-${d2(d.getMonth() + 1)}-${d2(d.getDate())}`;
   const quando = d => t.hora ? { dateTime: `${dia(d)}T${d2(d.getHours())}:${d2(d.getMinutes())}:00`, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : { date: dia(d) };
-  return { status: 'confirmed', summary: 'Tatuagem - ' + t.cliente, description: [t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n'),
+  return { status: 'confirmed', summary: 'Atendimento - ' + t.cliente, description: [t.desc, 'Valor combinado: ' + brl(t.total)].filter(Boolean).join('\n'),
     start: quando(ini), end: quando(fim), reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 120 }] } };
 }
 

@@ -2,7 +2,7 @@
 const CHAVE = 'meucaixa.v1';
 const vazio = () => ({ lanc: [], contas: [], trabalhos: [], limites: [], metas: [], fixos: [], fechados: {} });
 const CATS = {
-  entrada: { pessoal: ['Outros'], estudio: ['Tatuagem', 'Sinal'] },
+  entrada: { pessoal: ['Outros'], estudio: ['Serviço', 'Tatuagem', 'Sinal'] },
   saida: {
     pessoal: ['Mercado', 'Moradia', 'Contas da casa', 'Transporte', 'Alimentação', 'Lanches e besteiras', 'Saúde', 'Lazer', 'Assinaturas', 'Outros'],
     estudio: ['Material', 'Aluguel do estúdio', 'Equipamento', 'Divulgação', 'Assinaturas', 'Impostos', 'Outros']
@@ -368,7 +368,7 @@ function tocar(nome) {
     }).catch(() => delete sons[nome]);
   } catch { /* sem som, o app segue igual */ }
 }
-const quantos = () => [tipoDe(db.lanc, 'entrada').length, db.lanc.filter(l => l.tipo !== 'entrada').length];
+const contarLancamentos = () => [tipoDe(db.lanc, 'entrada').length, db.lanc.filter(l => l.tipo !== 'entrada').length];
 
 // Clique gostoso ("pop", gravado em som-clique.mp3) em qualquer botão: visto, editar, finalizar, abas...
 const somClique = () => tocar('clique');
@@ -381,9 +381,9 @@ function abrir(titulo, html, aoSalvar) {
   f.oninput = null;
   f.onsubmit = e => {
     e.preventDefault();
-    const [entrou, saiu] = quantos();
+    const [entrou, saiu] = contarLancamentos();
     const erro = aoSalvar(Object.fromEntries(new FormData(f)));
-    if (!erro) { const [e2, s2] = quantos(); if (e2 > entrou) tocar('entrada'); else if (s2 > saiu) tocar('saida'); }
+    if (!erro) { const [e2, s2] = contarLancamentos(); if (e2 > entrou) tocar('entrada'); else if (s2 > saiu) tocar('saida'); }
     if (erro) { f.querySelector('.erro').textContent = erro; return; }
     $('#modal').close();
     salvar();
@@ -523,8 +523,8 @@ function formConta(c) {
 function formTrab(t) {
   abrir(t ? 'Editar cliente' : 'Novo cliente',
     campo('cliente', 'Cliente', t?.cliente, 'required') +
-    dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data da sessão', t?.data || dataPadrao(), 'type="date" required') +
-    campo('hora', 'Horário da sessão', t?.hora || '', 'type="time"') +
+    dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data do serviço', t?.data || dataPadrao(), 'type="date" required') +
+    campo('hora', 'Horário', t?.hora || '', 'type="time"') +
     `<label class="marca"><input type="checkbox" name="agenda" ${!t || t.agenda ? 'checked' : ''}> Manter na minha Agenda do Google</label>` +
     (t ? '' : campo('sinal', 'Sinal recebido hoje (opcional)', '', 'inputmode="decimal" placeholder="0,00"') + listaMeio()),
     d => {
@@ -669,7 +669,7 @@ const acoes = {
     abrir('Receber de ' + esc(t.cliente), dinheiro('valor', 'Valor recebido', falta) + listaMeio() + campo('data', 'Data', hoje(), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
-      db.lanc.push({ id: uid(), trabalhoId: t.id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Tatuagem', valor, desc: 'Tatuagem - ' + t.cliente, data: d.data });
+      db.lanc.push({ id: uid(), trabalhoId: t.id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Serviço', valor, desc: 'Serviço - ' + t.cliente, data: d.data });
     });
   },
   novoLimite: () => formLimite(),

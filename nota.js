@@ -138,7 +138,15 @@ function escolherNota() {
     $('#modal').close();
     conferirNota(juntar(textos), aviso, URL.createObjectURL(campoFoto.files[0]));
   };
-  campoFoto.click();
+  // Antes de abrir a câmera, avisa que a leitura não é perfeita.
+  const f = $('#form');
+  f.innerHTML = `<h3>📷 Foto da nota</h3><p>A leitura é automática e pode errar um pouco em nomes e valores.</p>
+    <p>Depois da foto você confere tudo e <b>faz os ajustes</b> antes de salvar.</p>
+    <p><small>Para ler melhor: nota esticada, boa luz e a foto de perto.</small></p>
+    <div class="acoes"><button type="button" data-a="fechar">Cancelar</button><button class="ok">Tirar ou escolher foto</button></div>`;
+  f.oninput = null;
+  f.onsubmit = e => { e.preventDefault(); $('#modal').close(); campoFoto.click(); };
+  $('#modal').showModal();
 }
 
 const lerItens = texto => texto.split('\n').map(l => l.trim()).filter(Boolean).map(l => {

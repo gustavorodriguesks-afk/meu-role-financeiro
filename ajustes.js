@@ -1,0 +1,323 @@
+// Aba Ajustes: aparência, foto de fundo, sons, categorias, suporte e zerar o app.
+const SUPORTE = 'gustavorodriguesks@gmail.com';
+const FOTO = 'meucaixa.foto';
+// Cores de cada tema. O primeiro é o visual original.
+const TEMAS = {
+  esmeralda: { nome: 'Esmeralda', topo: '#0f4a3c', bg: '#0a2b25', fundo: '#06150f', card: '#06150f', linha: '#2b6353', txt: '#effaf5', fraco: '#9cc3b5', cor: '#e2c275' },
+  meianoite: { nome: 'Meia-noite', topo: '#163a63', bg: '#0d2240', fundo: '#060f1e', card: '#08152a', linha: '#2c4f7c', txt: '#eef4ff', fraco: '#9fb6d6', cor: '#7cc4ff' },
+  roxo: { nome: 'Roxo', topo: '#3b2163', bg: '#25143f', fundo: '#12091f', card: '#170c29', linha: '#513481', txt: '#f6f0ff', fraco: '#bfacdc', cor: '#c9a2ff' },
+  rosa: { nome: 'Rosa', topo: '#6b1f45', bg: '#3f122a', fundo: '#1d0813', card: '#260b19', linha: '#83345c', txt: '#fff0f6', fraco: '#dcaac2', cor: '#ff9fc4' },
+  grafite: { nome: 'Grafite', topo: '#2b2f33', bg: '#1b1e21', fundo: '#0e0f11', card: '#121416', linha: '#43494f', txt: '#f2f3f4', fraco: '#a9b0b7', cor: '#ffb454' },
+  claro: { nome: 'Claro', topo: '#0f4a3c', bg: '#eef4f1', fundo: '#dde9e3', card: '#ffffff', linha: '#c3d8ce', txt: '#10241e', fraco: '#56756a', cor: '#8a6414' }
+};
+const CORES = { txt: 'Letras', card: 'Cards', cor: 'Destaque' };
+const temaAtual = () => TEMAS[db.ajustes?.tema] ? db.ajustes.tema : 'esmeralda';
+const corAtual = k => db.ajustes?.[k] || TEMAS[temaAtual()][k];
+const hex = v => /^#[0-9a-f]{6}$/i.test(v);
+
+function aplicarTema() {
+  const tema = temaAtual(), raiz = document.documentElement;
+  const cores = { ...TEMAS[tema] };
+  for (const k in CORES) if (hex(db.ajustes?.[k])) cores[k] = db.ajustes[k];
+  if (hex(db.ajustes?.txt)) cores.fraco = `color-mix(in srgb, ${cores.txt} 68%, ${cores.card})`;
+  for (const [k, v] of Object.entries(cores)) if (k !== 'nome') raiz.style.setProperty('--' + k, v);
+  // Texto em cima da cor de destaque: escuro ou claro, conforme a cor escolhida.
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(cores.cor.slice(i, i + 2), 16));
+  raiz.style.setProperty('--sobre', r * 299 + g * 587 + b * 114 > 135000 ? '#1a1205' : '#ffffff');
+  raiz.classList.toggle('claro', tema === 'claro');
+  const foto = localStorage.getItem(FOTO);
+  raiz.classList.toggle('com-foto', !!foto);
+  if (foto) raiz.style.setProperty('--foto', `url("${foto}")`); else raiz.style.removeProperty('--foto');
+  document.querySelector('meta[name="theme-color"]').content = cores.topo;
+}
+
+// A foto fica só neste aparelho e é reduzida para caber no armazenamento.
+function escolherFoto() {
+  const i = document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/*';
+  i.onchange = async () => {
+    try {
+      const img = await createImageBitmap(i.files[0]);
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const tela = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+      tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+      localStorage.setItem(FOTO, tela.toDataURL('image/jpeg', .72));
+    } catch { return alert('Não consegui usar essa foto. Tente outra.'); }
+    desenhar();
+  };
+  i.click();
+}
+
+const TIPOS = { saida: 'Saída', entrada: 'Entrada' };
+const minhasCategorias = () => Object.entries(db.categorias || {}).flatMap(([t, areas]) => Object.entries(areas).flatMap(([a, l]) => l.map(c => ({ t, a, c }))));
+
+ABAS.ajustes = 'Ajustes';
+ICONES.ajustes = '⚙️';
+
+/* ---------- tela em lista, com subpáginas ---------- */
+const TRACOS = {
+  tema: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+  cores: '<path d="M12 3s6 6.4 6 10.5a6 6 0 0 1-12 0C6 9.4 12 3 12 3z"/>',
+  foto: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
+  som: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
+  categoria: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+  personalizar: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/>',
+  baixar: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  subir: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
+  tutorial: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>',
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>',
+  copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>',
+  lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+};
+const desenho = nome => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACOS[nome]}</svg>`;
+const linha = (icone, titulo, acao, { sub = '', fim = '›', v = '', cls = '' } = {}) =>
+  `<button type="button" class="item-aj ${cls}" data-a="${acao}" data-v="${esc(v)}">${desenho(icone)}<span>${titulo}${sub ? `<small>${esc(sub)}</small>` : ''}</span><em>${fim}</em></button>`;
+const grupo = (titulo, itens) => `<h2>${titulo}</h2><div class="grupo">${itens}</div>`;
+let pagina = '', alvo = 'cor';
+
+// Paleta completa: cinzas e 11 matizes, do mais claro ao mais escuro.
+function hsl(h, s, l) {
+  const f = n => {
+    const k = (n + h / 30) % 12, c = l / 100 - s / 100 * Math.min(l, 100 - l) / 100 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * c).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+const CINZAS = [100, 90, 74, 56, 38, 22, 8];
+const MATIZES = [0, 24, 42, 54, 90, 145, 178, 205, 232, 272, 328];
+const PALETA = [92, 82, 70, 56, 42, 28, 14].flatMap((l, i) => [hsl(0, 0, CINZAS[i]), ...MATIZES.map(h => hsl(h, 78, l))]);
+
+const voltar = titulo => `<div class="voltar"><button type="button" data-a="pagina" data-v="">‹ Ajustes</button><b>${titulo}</b></div>`;
+const PAGINAS = {
+  tema: () => voltar('Tema') + `<div class="temas">${Object.entries(TEMAS).map(([k, t]) =>
+    `<button data-a="tema" data-v="${k}" class="${k === temaAtual() ? 'on' : ''}"><i style="background:${t.topo}"></i><i style="background:${t.card}"></i><i style="background:${t.cor}"></i><span>${t.nome}</span></button>`).join('')}</div>`,
+  cores: () => voltar('Cores') + `<div class="alvos">${Object.entries(CORES).map(([k, t]) =>
+      `<button data-a="alvo" data-v="${k}" class="${k === alvo ? 'on' : ''}"><i style="background:${esc(corAtual(k))}"></i>${t}</button>`).join('')}</div>
+    <div class="paleta">${PALETA.map(c => `<button data-a="cor" data-v="${c}" class="${c === corAtual(alvo).toLowerCase() ? 'on' : ''}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div>
+    <div class="grupo"><label class="item-aj">${desenho('cores')}<span>Outra cor<small>Escolha qualquer tom</small></span><input type="color" data-cor="${alvo}" value="${esc(corAtual(alvo))}"></label>
+      ${linha('subir', 'Voltar às cores do tema', 'coresPadrao', { fim: '' })}</div>`,
+  categorias: () => voltar('Categorias') + `<div class="grupo">${minhasCategorias().map(({ t, a, c }) =>
+      `<div class="item-aj">${desenho('categoria')}<span>${esc(c)}<small>${TIPOS[t]} · ${esc(AREAS[a])}</small></span><button type="button" class="apagar" data-a="tirarCategoria" data-v="${t}|${a}" data-id="${esc(c)}" aria-label="Apagar categoria">${desenho('lixo')}</button></div>`).join('')
+      || '<p class="nenhuma">Você ainda não criou categorias. As do app continuam disponíveis.</p>'}</div>
+    <div class="grupo">${linha('categoria', 'Nova categoria', 'novaCategoria', { fim: '+' })}</div>`
+};
+
+telas.ajustes = () => {
+  if (PAGINAS[pagina]) return PAGINAS[pagina]();
+  const som = localStorage.getItem('meucaixa.som') !== 'nao', foto = localStorage.getItem(FOTO);
+  const temSync = typeof usuario !== 'undefined';
+  return grupo('Aparência',
+      linha('tema', 'Tema', 'pagina', { v: 'tema', fim: TEMAS[temaAtual()].nome + ' ›' }) +
+      linha('cores', 'Cores', 'pagina', { v: 'cores', fim: Object.keys(CORES).map(k => `<i style="background:${esc(corAtual(k))}"></i>`).join('') + ' ›' }) +
+      linha('foto', foto ? 'Trocar foto de fundo' : 'Foto de fundo', 'porFoto', { sub: 'Fica só neste aparelho' }) +
+      (foto ? linha('lixo', 'Remover foto', 'tirarFoto', { fim: '' }) : '')) +
+    grupo('Preferências',
+      linha('som', 'Sons', 'som', { fim: `<b class="chave ${som ? 'on' : ''}" role="switch" aria-checked="${som}"></b>` }) +
+      linha('categoria', 'Categorias', 'pagina', { v: 'categorias' }) +
+      linha('personalizar', 'Cartões e trabalho', 'personalizar', { sub: 'Nomes, dias da fatura e quem divide contas' })) +
+    grupo('Conta e dados',
+      (temSync ? (usuario
+        ? linha('conta', 'Sair da conta', 'sair', { sub: usuario.email + ' · ' + situacao, fim: '' })
+        : linha('conta', 'Entrar com Google', 'entrar', { sub: 'Os mesmos dados no celular e no computador' })) : '') +
+      linha('baixar', 'Baixar backup', 'exportar', { fim: '' }) +
+      linha('subir', 'Restaurar backup', 'importar', { fim: '' })) +
+    grupo('Ajuda',
+      linha('tutorial', 'Ver o tutorial', 'tutorial') +
+      linha('email', 'Falar com o suporte', 'suporte', { sub: SUPORTE }) +
+      linha('copiar', 'Copiar o e-mail do suporte', 'copiarSuporte', { fim: '' })) +
+    `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div>`;
+};
+
+/* ---------- tutorial do primeiro acesso ---------- */
+const VISTO = 'meucaixa.tutorial';
+// Exemplos de tela desenhados com valores inventados.
+const ex = (...linhas) => `<div class="exemplo" aria-hidden="true"><em>Exemplo</em>${linhas.join('')}</div>`;
+const reg = (nome, sub, valor, cls = '') => `<div class="reg"><span>${nome}${sub ? `<small>${sub}</small>` : ''}</span><b class="${cls}">${valor}</b></div>`;
+const PASSOS = [
+  { titulo: 'Bem-vindo ao Meu Rolê', icone: "💰", area: "Comece aqui",
+    para: "Anotar tudo num lugar só mostra quanto você tem de verdade, o que ainda vai pagar e quanto pode gastar sem aperto.", resumo: 'Seu dinheiro, suas contas e seus clientes em um só lugar. Veja como cada parte funciona.',
+    exemplo: `<div class="mapa">${[['🏠', 'Início'], ['📋', 'Extrato'], ['💳', 'Cartão'], ['🧾', 'Contas'], ['👥', 'Clientes'], ['⚙️', 'Ajustes']].map(([e, t]) => `<div><span class="emoji">${e}</span>${t}</div>`).join('')}</div>`,
+    itens: [['conta', 'É só seu', 'Cada pessoa entra com a própria conta Google e vê apenas os próprios dados.'],
+      ['subir', 'Em qualquer aparelho', 'O que você lança no celular aparece no computador.']],
+    dica: 'As abas ficam no rodapé da tela.' },
+  // Início em três passos. Os textos seguem os cálculos de telas.inicio, em app.js: mudou lá, mude aqui.
+  { titulo: 'Início: seu dinheiro', icone: "👛", area: "Início · 1 de 3",
+    para: "Responde à primeira pergunta do dia: quanto dinheiro eu tenho agora?",
+    como: ["Toque no ✏️ do dinheiro digital e informe o saldo do banco.", "Faça o mesmo no dinheiro físico, contando o que tem em mãos.", "Daí em diante o app soma e desconta sozinho o que você lançar."], resumo: 'O topo da tela mostra quanto dinheiro você tem.',
+    exemplo: ex('<small>Meu saldo</small><div class="alto">R$ 1.850,00</div>', '<div class="medidor"><i style="width:40%"></i></div>',
+      reg('📲 Dinheiro digital', '', 'R$ 1.600,00'), reg('💵 Dinheiro físico', '', 'R$ 250,00')),
+    itens: [['conta', 'Meu saldo', 'É o dinheiro digital somado ao físico. Compra no cartão só sai daqui quando você paga a fatura.'],
+      ['foto', 'Dinheiro digital', 'O que está no banco ou na conta: Pix, transferência e débito.'],
+      ['categoria', 'Dinheiro físico', 'As notas e moedas que você tem em mãos.'],
+      ['subir', 'Barrinha', 'Mostra a porcentagem do dinheiro do mês que já saiu.'],
+      ['personalizar', 'Lápis ✏️', 'Corrige quanto você tem hoje, no digital ou no físico.']],
+    dica: 'Ao olhar um mês que já passou, o saldo mostra como o dinheiro ficou no fim dele.' },
+  { titulo: 'Início: quanto sobra', icone: "🧮", area: "Início · 2 de 3",
+    para: "Mostra se o dinheiro dá para pagar o mês. Na prática: com R$ 1.850 e R$ 1.050 para pagar, sobram R$ 800.",
+    como: ["Comece pelo aviso: veja se há algo atrasado.", "Leia a conta de cima para baixo.", "Use o valor “por dia” como seu limite de gasto."], resumo: 'A conta do mês, montada de cima para baixo.',
+    exemplo: ex(reg('Meu saldo', '', 'R$ 1.850,00'), reg('− Contas a pagar', '', 'R$ 700,00'), reg('− Cartões a pagar', '', 'R$ 350,00'), reg('<b>Quanto sobra</b>', '', 'R$ 800,00', 'pos')),
+    itens: [['conta', 'Meu saldo', 'O dinheiro que você tem, o mesmo do topo.'],
+      ['categoria', 'Contas a pagar', 'As suas contas do mês ainda não pagas. As de quem divide com você não entram.'],
+      ['cores', 'Cartões a pagar', 'O que falta das faturas que vencem no mês.'],
+      ['tutorial', 'Quanto sobra', 'O saldo menos o que falta pagar. Se o dinheiro não der, aparece “Quanto falta”, em vermelho.'],
+      ['som', 'Por dia', 'Quanto dá para gastar por dia até o fim do mês.'],
+      ['copiar', 'Avisos', 'Pagamentos atrasados e o próximo vencimento aparecem acima da conta.']],
+    dica: 'Ao olhar um mês que ainda vai chegar, a conta vira uma previsão dele.' },
+  { titulo: 'Início: o resto da tela', icone: "📊", area: "Início · 3 de 3",
+    para: "Mostra para onde o dinheiro foi e se você está melhor que no mês passado.",
+    como: ["Veja as porcentagens: verde é mudança boa, vermelho pede atenção.", "Em Gastos por categoria, a primeira é onde você mais gasta.", "No fim do mês, toque em Finalizar mês."], resumo: 'Role para baixo para ver o que vem depois.',
+    exemplo: ex(reg('A receber', '', 'R$ 200,00', 'pos'), reg('Entradas', '▲ 8% vs nov', 'R$ 2.100,00', 'pos'), reg('Saídas', '▼ 5% vs nov', 'R$ 1.200,00', 'neg'), reg('Resultado do mês', '', '+R$ 900,00', 'pos')),
+    itens: [['conta', 'A receber', 'Tudo o que seus clientes ainda devem.'],
+      ['baixar', 'Finalizar mês', 'Guarda o resultado e passa para o mês seguinte. Dá para reabrir.'],
+      ['categoria', 'Contas para pagar', 'As suas contas em aberto, com o ✓ para pagar.'],
+      ['subir', 'Entradas e saídas', 'O que entrou e o que saiu de verdade no mês, comparado com o anterior.'],
+      ['tema', 'Resultado do mês', 'Entradas menos saídas. Se o mês anterior foi finalizado, mostra também o que sobrou dele.'],
+      ['foto', 'Últimos 6 meses', 'Compara entradas e saídas, destaca o mês da tela e mostra a média do que sobra. O k significa mil reais.'],
+      ['cores', 'Gastos por categoria', 'Valor e porcentagem de cada uma, com as compras no cartão pelo dia da compra. Parcelas de financiamento ficam de fora.']],
+    dica: 'A conta do mês, os avisos e o A receber aparecem no mês atual.' },
+  { titulo: 'Extrato', icone: "📋", area: "Dia a dia",
+    para: "É o caderno do seu dinheiro: tudo o que entrou e saiu, com data e categoria.",
+    como: ["Toque em “+ Lançamento”.", "Escolha saída ou entrada, digital ou físico.", "Digite o valor, escolha a categoria e salve."], resumo: 'Todas as entradas e saídas do seu dinheiro, linha por linha.',
+    exemplo: ex(reg('Serviço - Ana', '05/12 · Digital', '+ R$ 300,00', 'pos'), reg('Mercado', '04/12 · Físico', 'R$ 86,40'), reg('Gasolina', '02/12 · Digital', 'R$ 50,00')),
+    itens: [['categoria', 'Lançar', 'Toque em “+ Lançamento”, escolha saída ou entrada, o valor e a categoria.'],
+      ['personalizar', 'Editar ou apagar', 'Toque na linha do lançamento.'],
+      ['tema', 'Resumo e filtros', 'Veja entradas, saídas e resultado, e escolha Tudo, Entradas ou Saídas.'],
+      ['foto', 'Buscar', 'Digite um nome ou categoria para achar um lançamento.'],
+      ['subir', 'Mudar de mês', 'Use as setas no topo. O botão redondo acende quando você não está no mês atual e volta para ele.']],
+    dica: 'Separe o que é pessoal do que é do trabalho em cada lançamento.' },
+  { titulo: 'Cartão', icone: "💳", area: "Cartão",
+    para: "Compra no cartão não sai do saldo na hora. Aqui você vê a fatura crescendo antes de ela chegar.",
+    como: ["Toque em “+ Gasto no cartão” ou em “Foto da nota”.", "Se for parcelado, informe as parcelas.", "Quando pagar, toque em “Fatura paga”."], resumo: 'Acompanhe a fatura antes de ela chegar.',
+    exemplo: ex('<small>Fatura que vence em 17/12</small><div class="alto">R$ 642,90</div>', reg('Tênis', 'Parcela 2 de 3', 'R$ 99,90'), reg('Streaming', 'Todo mês', 'R$ 39,90')),
+    itens: [['categoria', 'Compra parcelada', 'Em parcelas, digite 3, ou 2/3 se já está na segunda.'],
+      ['subir', 'Gasto fixo', 'Marque “Gasto fixo” e a compra se repete todo mês.'],
+      ['foto', 'Foto da nota', 'Fotografe a nota fiscal. A leitura pode errar um pouco: confira e ajuste antes de salvar.'],
+      ['conta', 'Fatura paga', 'Um toque marca como paga e desconta do seu dinheiro digital.'],
+      ['tema', 'Situação da fatura', 'Mostra se está aberta, fechada, atrasada ou paga, e quantos dias faltam.'],
+      ['subir', 'Próxima fatura', 'Quanto já está comprometido no mês seguinte.']],
+    dica: 'Antes de tudo, informe o dia em que sua fatura fecha e vence.' },
+  { titulo: 'Contas', icone: "🧾", area: "Vencimentos",
+    para: "Guarda os vencimentos para você não pagar juros por esquecimento.",
+    como: ["Toque em “+ Conta” e informe valor e dia do vencimento.", "Deixe marcado todo mês para as contas fixas.", "Pagou? Toque no ✓."], resumo: 'Os vencimentos do mês, para nada passar do prazo.',
+    exemplo: ex(reg('🌐 Internet', 'Vence em 3 dias', 'R$ 99,90'), reg('🏍️ Moto', 'Parcela 8 de 36', 'R$ 410,00'), reg('📄 Aluguel', 'Paga', 'R$ 700,00', 'pos')),
+    itens: [['categoria', 'Cadastrar', 'Em “+ Conta”: todo mês ou só uma vez, com última parcela se tiver.'],
+      ['conta', 'Pagar', 'Toque no ✓ e o valor sai do seu saldo.'],
+      ['baixar', 'Desconto', 'Informe o desconto para quem paga antes do vencimento.'],
+      ['personalizar', 'Organizar', 'Segure um card e arraste para mudar a ordem.'],
+      ['tema', 'Cores dos cards', 'Vermelho: atrasada. Dourado: vence em até 3 dias. Verde: paga. O topo mostra total, pago e o que falta.']],
+    dica: 'Divide contas com alguém? Coloque o nome em Cartões e trabalho, e as contas da pessoa ficam separadas.' },
+  { titulo: 'Clientes', icone: "🤝", area: "Trabalho",
+    para: "Mostra quem já deu sinal, quem falta pagar e quando é cada atendimento.",
+    como: ["Toque em “+ Cliente” e informe o valor combinado.", "Anote o sinal, a data e o horário.", "Quando receber o restante, toque em “Receber”."], resumo: 'Para quem trabalha por conta própria: sinais, horários e o que falta receber.',
+    exemplo: ex(reg('Ana', '20/12 às 14:00', 'Falta R$ 200,00'), '<small>Recebido R$ 100,00 de R$ 300,00</small><div class="medidor"><i style="width:33%"></i></div>'),
+    itens: [['conta', 'Novo cliente', 'Valor combinado, data, horário e o sinal recebido.'],
+      ['baixar', 'Receber', 'O pagamento entra sozinho no Extrato.'],
+      ['tutorial', 'Agenda do Google', 'O horário vai para a sua agenda, com lembrete 2 horas antes.'],
+      ['tema', 'Prazos', 'Cada card mostra quantos dias faltam e quanto já foi pago. No topo, o total a receber.']],
+    dica: 'O que falta receber também aparece no Início, em “A receber”.' },
+  { titulo: 'Ajustes', icone: "⚙️", area: "Do seu jeito",
+    para: "Aqui você muda a aparência, organiza o app e protege seus dados.",
+    como: ["Abra a aba Ajustes, no rodapé.", "Escolha um tema ou monte suas cores.", "Baixe um backup de vez em quando."], resumo: 'Deixe o app com a sua cara e cuide dos seus dados.',
+    exemplo: `<div class="bolinhas" aria-hidden="true">${Object.values(TEMAS).map(t => `<i style="background:linear-gradient(135deg,${t.topo} 50%,${t.cor} 50%)"></i>`).join('')}</div>`,
+    itens: [['cores', 'Aparência', 'Temas, cores à escolha e foto de fundo.'],
+      ['categoria', 'Categorias', 'Crie as suas.'],
+      ['som', 'Sons', 'Ligue ou desligue.'],
+      ['baixar', 'Backup', 'Baixe uma cópia e restaure quando quiser.'],
+      ['email', 'Suporte', 'Fale com a gente por e-mail.']],
+    dica: 'Você pode rever este tutorial em Ajustes → Ver o tutorial.' },
+  { titulo: 'Seus primeiros passos', icone: "🚀", area: "Tudo pronto",
+    para: "Quatro passos, poucos minutos, e o app já mostra números de verdade.", resumo: 'Faça nesta ordem e o app já começa certo.', numerado: true,
+    itens: [['', 'Cartões e trabalho', 'Em Ajustes, coloque o nome dos cartões e os dias da fatura.'],
+      ['', 'Seu saldo', 'No Início, toque no ✏️ do digital e do físico.'],
+      ['', 'Suas contas', 'Na aba Contas, cadastre o que vence todo mês.'],
+      ['', 'O dia a dia', 'Lance cada gasto na hora: leva poucos segundos.']],
+    dica: 'No celular, abra o menu do navegador e toque em “Adicionar à tela inicial” para usar como aplicativo.' }
+];
+let passo = 0;
+function mostrarTutorial() {
+  let tela = $('#tutorial');
+  // Uma camada comum, abaixo da tela de acesso: quem ainda não entrou vê o login primeiro.
+  if (!tela) document.body.append(tela = Object.assign(document.createElement('div'), { id: 'tutorial' }));
+  const p = PASSOS[passo], fim = passo === PASSOS.length - 1;
+  const secao = (titulo, corpo) => `<section><h4>${titulo}</h4>${corpo}</section>`;
+  tela.innerHTML = `<div class="passo" role="dialog" aria-label="Tutorial">
+    <div class="passo-topo"><small>${passo + 1} de ${PASSOS.length}</small><button data-a="tutFechar">${fim ? 'Fechar' : 'Pular'}</button></div>
+    <div class="progresso">${PASSOS.map((_, i) => `<i class="${i <= passo ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="passo-meio">
+      <div class="capa"><span aria-hidden="true">${p.icone}</span><em>${p.area}</em><h3>${p.titulo}</h3><p>${p.resumo}</p></div>
+      ${p.exemplo || ''}
+      ${secao('Para que serve', `<p class="para">${p.para}</p>`)}
+      ${p.como ? secao('Como usar', `<ol class="como">${p.como.map(c => `<li>${c}</li>`).join('')}</ol>`) : ''}
+      ${secao(p.numerado ? 'Faça nesta ordem' : 'O que você encontra', `<ul class="${p.numerado ? 'numerado' : ''}">${p.itens.map(([icone, t, texto], i) => `<li><span class="selo">${p.numerado ? i + 1 : desenho(icone)}</span><div><b>${t}</b><small>${texto}</small></div></li>`).join('')}</ul>`)}
+      <div class="dica"><b>💡 Dica</b>${p.dica}</div></div>
+    <div class="botoes-passo">${passo ? botao('tutVoltar', '', 'Voltar') : ''}${botao(fim ? 'tutFechar' : 'tutAvancar', '', fim ? 'Começar a usar' : 'Próximo', 'ok')}</div></div>`;
+}
+
+// No celular, arrastar para o lado troca de passo.
+let toque = null;
+document.addEventListener('touchstart', e => { toque = e.target.closest('#tutorial') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!toque) return;
+  const x = e.changedTouches[0].clientX - toque[0], y = e.changedTouches[0].clientY - toque[1];
+  toque = null;
+  if (Math.abs(x) < 60 || Math.abs(x) < Math.abs(y) * 1.5) return;
+  const novo = passo + (x < 0 ? 1 : -1);
+  if (novo >= 0 && novo < PASSOS.length) { passo = novo; mostrarTutorial(); }
+});
+
+Object.assign(acoes, {
+  pagina: nome => { pagina = nome; desenhar(); scrollTo(0, 0); },
+  alvo: nome => { alvo = nome; desenhar(); },
+  cor: c => { db.ajustes = { ...db.ajustes, tema: temaAtual(), [alvo]: c }; salvar(); },
+  tutorial: () => { passo = 0; mostrarTutorial(); },
+  tutAvancar: () => { passo++; mostrarTutorial(); },
+  tutVoltar: () => { passo--; mostrarTutorial(); },
+  tutFechar: () => { localStorage.setItem(VISTO, 'sim'); $('#tutorial')?.remove(); },
+  tema: nome => { db.ajustes = { tema: nome }; salvar(); },
+  coresPadrao: () => { db.ajustes = { tema: temaAtual() }; salvar(); },
+  porFoto: () => escolherFoto(),
+  tirarFoto: () => { localStorage.removeItem(FOTO); desenhar(); },
+  som: () => { localStorage.setItem('meucaixa.som', localStorage.getItem('meucaixa.som') === 'nao' ? 'sim' : 'nao'); desenhar(); },
+  novaCategoria: () => abrir('Nova categoria',
+    lista('tipo', 'É de', Object.entries(TIPOS), 'saida') + listaArea() + campo('nome', 'Nome da categoria', '', 'required maxlength="30"'), d => {
+      const nome = d.nome.trim();
+      if (!nome) return 'Escreva o nome da categoria.';
+      if (CATS[d.tipo][d.area].some(c => c.toLowerCase() === nome.toLowerCase())) return 'Essa categoria já existe.';
+      (((db.categorias ||= {})[d.tipo] ||= {})[d.area] ||= []).push(nome);
+      aplicarConfig();
+    }),
+  tirarCategoria: (onde, nome) => {
+    if (!confirm(`Apagar a categoria ${nome}? O que já foi lançado nela continua como está.`)) return;
+    const [t, a] = onde.split('|');
+    db.categorias[t][a] = db.categorias[t][a].filter(c => c !== nome);
+    salvar();
+  },
+  suporte: () => location.href = `mailto:${SUPORTE}?subject=${encodeURIComponent('Suporte - Meu Rolê Financeiro')}`,
+  copiarSuporte: () => navigator.clipboard.writeText(SUPORTE).then(() => alert('E-mail copiado.'), () => alert(SUPORTE)),
+  zerar: () => abrir('Zerar o app',
+    `<p>Isso apaga lançamentos, contas, clientes, categorias e cores, neste aparelho e na sua conta. Baixe um backup antes se quiser guardar.</p>` +
+    campo('certeza', 'Para confirmar, escreva ZERAR', '', 'autocomplete="off" required'), d => {
+      if (d.certeza.trim().toUpperCase() !== 'ZERAR') return 'Escreva ZERAR para confirmar.';
+      // A marca dos saldos iniciais fica, para eles não voltarem sozinhos.
+      db = { ...vazio(), saldosAplicados: db.saldosAplicados };
+      localStorage.removeItem(FOTO);
+      aba = 'inicio';
+    })
+});
+
+// Ao arrastar o seletor, a cor muda na hora; ao soltar, fica salva.
+for (const tipo of ['input', 'change']) document.addEventListener(tipo, e => {
+  const k = e.target.dataset?.cor;
+  if (!k) return;
+  db.ajustes = { ...db.ajustes, tema: temaAtual(), [k]: e.target.value };
+  if (tipo === 'change') salvar(); else aplicarTema();
+});
+
+const irPara = acoes.aba;
+acoes.aba = v => { pagina = ''; irPara(v); };
+
+window.aplicarTema = aplicarTema;
+desenhar();
+if (!localStorage.getItem(VISTO) && !temDados()) mostrarTutorial();

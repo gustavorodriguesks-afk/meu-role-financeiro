@@ -84,7 +84,7 @@ async function gravarEvento(chave, id, corpo) {
 
 async function enviarAgenda() {
   if (enviandoAgenda) return;
-  if (!usuario || !pedirChave) { recadoAgenda = 'Entre com o Google no Início para usar a agenda.'; return void desenhar(); }
+  if (!usuario || !pedirChave) { recadoAgenda = 'Entre com o Google em Ajustes para usar a agenda.'; return void desenhar(); }
   enviandoAgenda = true;
   try {
     // A janela do Google precisa abrir logo depois do toque, por isso a chave é pedida antes de qualquer espera.

@@ -1,5 +1,5 @@
 // Aba Ajustes: aparência, foto de fundo, sons, categorias, suporte e zerar o app.
-const SUPORTE = 'gustavorodriguesks@gmail.com';
+const SUPORTE = 'meurolefinanceiro@gmail.com';
 const FOTO = 'meucaixa.foto';
 // Cores de cada tema. O primeiro é o visual original.
 const TEMAS = {

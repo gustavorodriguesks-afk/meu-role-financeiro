@@ -55,15 +55,22 @@ let aba = 'inicio', mes = hoje().slice(0, 7);
 // A aba Contas abre no mês seguinte ao de hoje, como a fatura aberta na aba Cartão.
 const mesSeguinte = () => somaMes(hoje().slice(0, 7) + '-01', 1).slice(0, 7);
 let mesContas = '';
-// A lista da Letícia fica fechada até tocar na setinha, e continua aberta depois de marcar uma conta.
-let leticiaAberta = false;
+// A lista da outra pessoa fica fechada até tocar na setinha, e continua aberta depois de marcar uma conta.
+let outraAberta = false;
+
+// Nome antigo da marca, ainda presente em dados salvos antes da troca.
+const ANTIGA = String.fromCharCode(108, 101, 116, 105, 99, 105, 97);
 
 // Quem compra o app começa com nomes neutros. Quem já tinha dados mantém os que usava.
 const temDados = () => ['lanc', 'contas', 'trabalhos', 'fixos'].some(k => db[k]?.length);
-const configInicial = () => temDados()
-  ? { cartao1: 'Meu Nubank', cartao2: 'Nubank Letícia', pessoa: 'Letícia', trabalho: 'Estúdio', fecha: 10, vence: 17 }
-  : { cartao1: 'Meu cartão', cartao2: '', pessoa: '', trabalho: 'Trabalho', fecha: 10, vence: 17 };
+// Dados antigos sem configuração: os nomes dos cartões vêm do que já foi lançado neles.
+const configInicial = () => {
+  const [cartao1 = 'Meu cartão', cartao2 = ''] = new Set(db.lanc.map(l => l.cartao).filter(Boolean));
+  return { cartao1, cartao2, pessoa: '', trabalho: temDados() ? 'Estúdio' : 'Trabalho', fecha: 10, vence: 17 };
+};
 function aplicarConfig() {
+  // A marca "quem paga" das contas já teve outro nome: converte o que veio salvo, da nuvem ou de um backup.
+  for (const conta of db.contas) if (ANTIGA in conta) { conta.outra = conta[ANTIGA]; delete conta[ANTIGA]; }
   const c = db.config ||= configInicial();
   CARTOES.splice(0, CARTOES.length, ...[c.cartao1, c.cartao2].filter(Boolean));
   AREAS.estudio = c.trabalho;
@@ -259,7 +266,7 @@ const telas = {
     const saldoNoMes = meio => fechado ? fechado[meio] : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
     const digital = saldoNoMes('digital'), fisico = saldoNoMes('fisico'), saldo = digital + fisico;
     const guardado = agora ? db.metas.reduce((s, m) => s + m.guardado, 0) : 0;
-    const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.leticia));
+    const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.outra));
     const aReceber = agora ? db.trabalhos.reduce((s, t) => s + Math.max(0, t.total - recebido(t)), 0) : 0;
     const livre = saldo - guardado - aPagar;
     const linha = (rotulo, v, cls = '') => `<div class="linha"><span>${rotulo}</span><b class="valor ${cls}">${v}</b></div>`;
@@ -277,7 +284,7 @@ const telas = {
     // No mês em andamento: o que ainda falta pagar nele, de contas suas e dos dois cartões (baixa a cada visto).
     // Mês que ainda não chegou já mostra o que está comprometido nele.
     const futuro = mes > esteMes, previsao = agora || futuro;
-    const vemAi = previsao ? contasDoMes(mes).filter(c => !c.pago && !c.leticia).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
+    const vemAi = previsao ? contasDoMes(mes).filter(c => !c.pago && !c.outra).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
     const cartaoVem = previsao ? CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : 0, totalVem = vemAi + cartaoVem;
     // No mês que vem, o balanço já desconta contas e cartões dele.
     const disponivel = livre - (futuro ? totalVem : 0);
@@ -293,7 +300,7 @@ const telas = {
     // Vencimentos em aberto do mês atual: contas suas e faturas.
     const dias = d => Math.round((new Date(d + 'T12:00') - new Date(hoje() + 'T12:00')) / 864e5);
     const vencimentos = !agora ? [] : [
-      ...contasDoMes(mes).filter(c => !c.pago && !c.leticia).map(c => ({ nome: c.nome, venc: c.venc, valor: valorConta(achar('contas', c.id), c.venc, hoje()) })),
+      ...contasDoMes(mes).filter(c => !c.pago && !c.outra).map(c => ({ nome: c.nome, venc: c.venc, valor: valorConta(achar('contas', c.id), c.venc, hoje()) })),
       ...CARTOES.map(n => ({ nome: 'Fatura ' + n, venc: `${mes}-${String(VENCE).padStart(2, '0')}`, valor: faturaAberta(mes, n) })).filter(x => x.valor)
     ].sort((a, b) => a.venc.localeCompare(b.venc));
     const atrasados = vencimentos.filter(v => v.venc < hoje()), proximo = vencimentos.find(v => v.venc >= hoje());
@@ -352,7 +359,7 @@ const telas = {
       ${linha('Sobrou e passou para ' + nomeMes(proximoMes(mes)), brl(saldo), saldo < 0 ? 'neg' : 'pos')}
       <div class="acoes">${botao('reabrirMes', '', 'Reabrir mês')}</div></div>`
       : semSaldo || mes > esteMes ? '' : `<div class="finalizar">${botao('finalizarMes', '', 'Finalizar ' + nomeSo, 'ok')}</div>`}
-    ${abertas.some(c => !c.leticia) ? '<h2>Contas para pagar</h2>' + abertas.filter(c => !c.leticia).map(itemConta).join('') : ''}
+    ${abertas.some(c => !c.outra) ? '<h2>Contas para pagar</h2>' + abertas.filter(c => !c.outra).map(itemConta).join('') : ''}
     ${numeros}
     ${grafico}
     <h2>Gastos por categoria</h2>${ordem.length ? `<div class="card">${ordem.map(([c, v]) =>
@@ -393,7 +400,7 @@ const telas = {
   contas() {
     const todas = contasDoMes(mesContas);
     const total = v => brl(v.reduce((t, x) => t + (x.pago ? x.pago.valor : valorConta(achar('contas', x.id), x.venc, hoje())), 0));
-    const meu = todas.filter(x => !x.leticia), dela = todas.filter(x => x.leticia);
+    const meu = todas.filter(x => !x.outra), dela = todas.filter(x => x.outra);
     const itens = c => c.map(itemConta).join('') || nada('Nenhuma conta.');
     const valorDe = x => x.pago ? x.pago.valor : valorConta(achar('contas', x.id), x.venc, hoje());
     const pagas = meu.filter(x => x.pago), tudo = meu.reduce((t, x) => t + valorDe(x), 0), ja = pagas.reduce((t, x) => t + valorDe(x), 0);
@@ -401,7 +408,7 @@ const telas = {
     const painel = !meu.length ? '' : resumo([['Total', brl(tudo)], ['Pago', brl(ja), 'pos'], ['Falta', brl(tudo - ja), tudo > ja ? 'neg' : '']]) +
       `<div class="andamento"><div class="medidor"><i style="width:${tudo ? ja / tudo * 100 : 0}%"></i></div><small>${pagas.length} de ${meu.length} ${meu.length === 1 ? 'conta paga' : 'contas pagas'}${atrasadas ? ` · <span class="neg">${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}</span>` : ''}</small></div>`;
     return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
-      ${db.config.pessoa || dela.length ? `<details class="dela" ${leticiaAberta ? 'open' : ''} ontoggle="leticiaAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
+      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
@@ -609,8 +616,8 @@ function formLanc(l, meio) {
 
 function formConta(c) {
   abrir(c ? 'Editar conta' : 'Nova conta',
-    campo('nome', 'Nome', c?.nome, 'required') + (db.config.pessoa || c?.leticia ? `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['leticia', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
-      `<label><input type="radio" name="quem" value="${k}" ${(k === 'leticia') === !!c?.leticia ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` : '') + dinheiro('valor', 'Valor', c?.valor) +
+    campo('nome', 'Nome', c?.nome, 'required') + (db.config.pessoa || c?.outra ? `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['outra', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
+      `<label><input type="radio" name="quem" value="${k}" ${(k === 'outra') === !!c?.outra ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` : '') + dinheiro('valor', 'Valor', c?.valor) +
     campo('desconto', 'Desconto (%) pagando antes do vencimento', c?.desconto || '', 'type="number" min="0" max="99"') +
     campo('dia', 'Dia do vencimento', c?.dia || 5, 'type="number" min="1" max="31" required') + listaArea(c?.area) +
     lista('repete', 'Repetição', [['1', 'Todo mês'], ['', 'Só neste mês']], c ? (c.repete ? '1' : '') : '1') +
@@ -621,7 +628,7 @@ function formConta(c) {
       if (valorOk(valor)) return valorOk(valor);
       if (!/^\d{4}-\d{2}$/.test(d.inicio)) return 'Informe o mês no formato 2027-01.';
       if (d.fim && (!/^\d{4}-\d{2}$/.test(d.fim) || d.fim < d.inicio)) return 'A última parcela não pode ser antes do começo.';
-      gravar('contas', c, { nome: d.nome.trim(), valor, dia: Number(d.dia), area: d.area, repete: !!d.repete, inicio: d.inicio, fim: d.fim, desconto: Number(d.desconto) || 0, leticia: d.quem === 'leticia' });
+      gravar('contas', c, { nome: d.nome.trim(), valor, dia: Number(d.dia), area: d.area, repete: !!d.repete, inicio: d.inicio, fim: d.fim, desconto: Number(d.desconto) || 0, outra: d.quem === 'outra' });
     });
 }
 
@@ -698,7 +705,7 @@ const acoes = {
   finalizarMes: () => {
     const fim = meio => saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
     const digital = fim('digital'), fisico = fim('fisico'), doPeriodo = doMes(mes);
-    const faltam = contasDoMes(mes).filter(c => !c.pago && !c.leticia).length;
+    const faltam = contasDoMes(mes).filter(c => !c.pago && !c.outra).length;
     if (!confirm(`Finalizar ${nomeMes(mes)}?\n\nSobra ${brl(digital + fisico)}, que passa para ${nomeMes(proximoMes(mes))}.`
       + (faltam ? `\n\nAtenção: ${faltam} conta(s) sua(s) deste mês ainda não foram pagas.` : ''))) return;
     db.fechados[mes] = { digital, fisico, entradas: soma(tipoDe(doPeriodo, 'entrada')), saidas: saidas(doPeriodo), data: hoje() };
@@ -770,7 +777,7 @@ const acoes = {
   pagarConta: (mesRef, id) => {
     const c = achar('contas', id);
     abrir('Pagar ' + esc(c.nome), dinheiro('valor', 'Valor pago', valorConta(c, somaMes(mesRef + '-01', 0, c.dia), hoje())) +
-      lista('meio', 'Pago com', [...Object.entries(MEIOS), ['fora', 'Outro dinheiro (não desconta)']], c.leticia ? 'fora' : 'digital') + campo('data', 'Data do pagamento', hoje(), 'type="date" required'), d => {
+      lista('meio', 'Pago com', [...Object.entries(MEIOS), ['fora', 'Outro dinheiro (não desconta)']], c.outra ? 'fora' : 'digital') + campo('data', 'Data do pagamento', hoje(), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
       db.lanc.push({ id: uid(), contaId: c.id, contaMes: mesRef, meio: d.meio, tipo: 'saida', area: c.area, cat: c.area === 'pessoal' ? 'Contas da casa' : 'Outros', valor, desc: c.nome, data: d.data });

@@ -10,8 +10,9 @@ const CATS = {
 };
 const MEIOS = { digital: 'Digital', fisico: 'Físico' };
 // Lançamentos sem nome de cartão contam como o primeiro.
-const CARTOES = ['Meu Nubank', 'Nubank Letícia'];
-const cartaoDe = l => CARTOES[/let[ií]cia/i.test(l.cartao || '') ? 1 : 0];
+// Nomes e datas vêm de db.config (tela "Personalizar"); a lista é preenchida por aplicarConfig.
+const CARTOES = ['Meu cartão'];
+const cartaoDe = l => CARTOES.length > 1 && l.cartao === CARTOES[1] ? CARTOES[1] : CARTOES[0];
 const AREAS = { tudo: 'Tudo', pessoal: 'Pessoal', estudio: 'Estúdio' };
 const ICONES = { inicio: '🏠', lanc: '📋', cartao: '💳', contas: '🧾', clientes: '👥' };
 const ABAS = { inicio: 'Início', lanc: 'Extrato', cartao: 'Cartão', contas: 'Contas', clientes: 'Clientes' };
@@ -56,6 +57,22 @@ let mesContas = '';
 // A lista da Letícia fica fechada até tocar na setinha, e continua aberta depois de marcar uma conta.
 let leticiaAberta = false;
 
+// Quem compra o app começa com nomes neutros. Quem já tinha dados mantém os que usava.
+const temDados = () => ['lanc', 'contas', 'trabalhos', 'fixos'].some(k => db[k]?.length);
+const configInicial = () => temDados()
+  ? { cartao1: 'Meu Nubank', cartao2: 'Nubank Letícia', pessoa: 'Letícia', trabalho: 'Estúdio', fecha: 10, vence: 17 }
+  : { cartao1: 'Meu cartão', cartao2: '', pessoa: '', trabalho: 'Trabalho', fecha: 10, vence: 17 };
+function aplicarConfig() {
+  const c = db.config ||= configInicial();
+  CARTOES.splice(0, CARTOES.length, ...[c.cartao1, c.cartao2].filter(Boolean));
+  AREAS.estudio = c.trabalho;
+  FECHA = c.fecha;
+  VENCE = c.vence;
+  const estudio = c.trabalho === 'Estúdio';
+  CATS.entrada.estudio = estudio ? ['Serviço', 'Tatuagem', 'Sinal'] : ['Serviço', 'Sinal'];
+  CATS.saida.estudio[1] = estudio ? 'Aluguel do estúdio' : 'Aluguel';
+}
+
 // Já deixa lançados os próximos 12 meses; a janela anda sozinha com o tempo.
 function gerarFixos() {
   let criou = false;
@@ -92,7 +109,7 @@ const saldoAte = lista => {
 // 'fora' = pago com outro dinheiro: não mexe em saldo nem em saídas.
 const meioDe = l => ['fisico', 'cartao', 'fora'].includes(l.meio) ? l.meio : 'digital';
 // Fatura chamada pelo mês em que vence. Compra no dia do fechamento já vai para a seguinte.
-const FECHA = 10, VENCE = 17;
+let FECHA = 10, VENCE = 17;
 const faturaDe = data => somaMes(data.slice(0, 7) + '-01', Number(data.slice(8)) >= FECHA ? 1 : 0).slice(0, 7);
 let mesFatura = faturaDe(hoje());
 // Saídas = dinheiro que saiu mesmo: digital, físico e pagamento de fatura. Compra no cartão fica de fora.
@@ -256,7 +273,8 @@ const telas = {
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
     const antes = db.fechados[somaMes(mes + '-01', -1).slice(0, 7)], sobrou = antes ? antes.digital + antes.fisico : 0;
-    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
+    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}${temDados() ? '' : `<div class="card">Seu app está zerado. Toque no ✏️ para informar quanto você tem hoje, e em Personalizar para colocar seus cartões.
+      <div class="acoes">${botao('personalizar', '', '⚙️ Personalizar', 'ok')}</div></div>`}
       <small>${'Meu saldo'}</small>
       <div class="grande ${saldo < 0 ? 'neg' : ''}">${brl(saldo)}</div>${moedas(saldo)}
       ${semSaldo && !fechado ? '' : `<div class="medidor"><i style="width:${usado}%"></i></div>`}</div>
@@ -284,6 +302,8 @@ const telas = {
     <h2>Gastos por categoria</h2>${ordem.length ? '<div class="card">' + ordem.map(([c, v]) =>
       `<div class="linha"><span>${esc(c)}</span><span class="valor">${brl(v)}</span></div>${barra(v, soma(gastos))}`).join('<br>') + '</div>' : nada('Nenhum gasto neste mês.')}
     ${window.cartaoSync?.() ?? ''}
+    <h2>Personalizar</h2><div class="card">Cartões, dias da fatura, nome do seu trabalho e quem divide contas com você.
+    <div class="acoes">${botao('personalizar', '', '⚙️ Personalizar')}</div></div>
     <h2>Backup</h2><div class="card">Os dados ficam só neste aparelho. Baixe um backup de vez em quando; é com ele que você leva os dados para outro aparelho.
     <div class="acoes">${botao('exportar', '', 'Baixar backup')}${botao('importar', '', 'Restaurar backup')}</div></div>`;
   },
@@ -308,7 +328,7 @@ const telas = {
     const meu = todas.filter(x => !x.leticia), dela = todas.filter(x => x.leticia);
     const itens = c => c.map(itemConta).join('') || nada('Nenhuma conta.');
     return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
-      <details class="dela" ${leticiaAberta ? 'open' : ''} ontoggle="leticiaAberta = this.open"><summary>Letícia · ${total(dela)}</summary>${itens(dela)}</details>`;
+      ${db.config.pessoa || dela.length ? `<details class="dela" ${leticiaAberta ? 'open' : ''} ontoggle="leticiaAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
@@ -323,6 +343,8 @@ const telas = {
 };
 
 function desenhar() {
+  // A cada desenho: a sincronização pode ter trocado os dados.
+  aplicarConfig();
   const [a, m] = (aba === 'cartao' ? mesFatura : aba === 'contas' ? mesContas : mes).split('-').map(Number);
   $('#mesNome').textContent = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][m - 1] + '/' + a;
   $('#abas').innerHTML = Object.entries(ABAS).map(([k, v]) => `<button data-a="aba" data-v="${k}" class="${k === aba ? 'on' : ''}"><span class="emoji icone">${ICONES[k]}</span>${v}</button>`).join('');
@@ -336,7 +358,7 @@ const lista = (nome, rotulo, opcoes, atual) => `<label>${rotulo}<select name="${
   `<option value="${esc(v)}" ${v === atual ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 const listaArea = atual => {
   const marcada = atual || 'pessoal';
-  return `<fieldset><legend>É do pessoal ou do estúdio?</legend>${['pessoal', 'estudio'].map(k =>
+  return `<fieldset><legend>É pessoal ou ${esc(AREAS.estudio === 'Estúdio' ? 'do estúdio' : 'de ' + AREAS.estudio.toLowerCase())}?</legend>${['pessoal', 'estudio'].map(k =>
     `<label><input type="radio" name="area" value="${k}" ${k === marcada ? 'checked' : ''}><span>${AREAS[k]}</span></label>`).join('')}</fieldset>`;
 };
 // Escolha em botões lado a lado, no lugar da lista que abre.
@@ -504,8 +526,8 @@ function formLanc(l, meio) {
 
 function formConta(c) {
   abrir(c ? 'Editar conta' : 'Nova conta',
-    campo('nome', 'Nome', c?.nome, 'required') + `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['leticia', 'Letícia']].map(([k, v]) =>
-      `<label><input type="radio" name="quem" value="${k}" ${(k === 'leticia') === !!c?.leticia ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` + dinheiro('valor', 'Valor', c?.valor) +
+    campo('nome', 'Nome', c?.nome, 'required') + (db.config.pessoa || c?.leticia ? `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['leticia', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
+      `<label><input type="radio" name="quem" value="${k}" ${(k === 'leticia') === !!c?.leticia ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` : '') + dinheiro('valor', 'Valor', c?.valor) +
     campo('desconto', 'Desconto (%) pagando antes do vencimento', c?.desconto || '', 'type="number" min="0" max="99"') +
     campo('dia', 'Dia do vencimento', c?.dia || 5, 'type="number" min="1" max="31" required') + listaArea(c?.area) +
     lista('repete', 'Repetição', [['1', 'Todo mês'], ['', 'Só neste mês']], c ? (c.repete ? '1' : '') : '1') +
@@ -638,6 +660,24 @@ const acoes = {
       const txt = d.valor.trim(), v = centavos(txt.replace(/^-/, ''));
       if (Number.isNaN(v)) return 'Digite um valor como 1500,00.';
       ajustar(meio, txt.startsWith('-') ? -v : v);
+    });
+  },
+  personalizar: () => {
+    const c = db.config;
+    const dia = (nome, rotulo, v) => campo(nome, rotulo, v, 'type="number" min="1" max="28" required');
+    abrir('Personalizar', campo('cartao1', 'Nome do seu cartão', c.cartao1, 'required maxlength="30"') +
+      campo('cartao2', 'Segundo cartão (opcional)', c.cartao2, 'maxlength="30"') + dia('fecha', 'Dia em que a fatura fecha', c.fecha) + dia('vence', 'Dia em que a fatura vence', c.vence) +
+      campo('trabalho', 'Nome do seu trabalho (ex.: Estúdio, Loja)', c.trabalho, 'required maxlength="20"') +
+      campo('pessoa', 'Quem divide contas com você (opcional)', c.pessoa, 'maxlength="20"'), d => {
+      const novo = { cartao1: d.cartao1.trim(), cartao2: d.cartao2.trim(), pessoa: d.pessoa.trim(), trabalho: d.trabalho.trim(), fecha: Number(d.fecha), vence: Number(d.vence) };
+      if (!novo.cartao1 || !novo.trabalho) return 'Preencha o nome do cartão e do trabalho.';
+      if (novo.cartao1 === novo.cartao2) return 'Os dois cartões precisam de nomes diferentes.';
+      const comprasNoSegundo = db.lanc.some(l => (l.meio === 'cartao' || l.tipo === 'fatura') && cartaoDe(l) === CARTOES[1]);
+      if (!novo.cartao2 && comprasNoSegundo) return 'Há compras no segundo cartão. Apague-as antes de removê-lo.';
+      // Trocar o nome de um cartão leva junto as compras dele.
+      db.lanc.filter(l => l.meio === 'cartao' || l.tipo === 'fatura').forEach(l => l.cartao = cartaoDe(l) === CARTOES[1] ? novo.cartao2 : novo.cartao1);
+      db.config = novo;
+      aplicarConfig();
     });
   },
   novaConta: () => formConta(),
@@ -789,6 +829,8 @@ if (inicio && db.saldosAplicados !== inicio.id) {
   db.saldosAplicados = inicio.id;
   salvar();
 }
+aplicarConfig();
+mesFatura = faturaDe(hoje());
 if (gerarFixos()) salvar();
 mes = mesAtivo();
 mesContas = mesSeguinte();

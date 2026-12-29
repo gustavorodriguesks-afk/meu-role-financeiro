@@ -16,6 +16,21 @@ const estado = () => JSON.parse(localStorage.getItem(SYNC) || '{}');
 const marcar = dados => localStorage.setItem(SYNC, JSON.stringify({ ...estado(), ...dados }));
 const semDados = () => ['lanc', 'contas', 'trabalhos', 'fixos'].every(k => !db[k].length);
 
+/* ---------- Acesso só para quem comprou ---------- */
+// A lista fica no Firestore (compradores/<e-mail>) e só é editada pelo console; as regras repetem a trava na nuvem.
+// O e-mail já liberado fica guardado no aparelho, para o app abrir na hora e também sem internet.
+const ACESSO = 'meucaixa.acesso';
+function travar(recado, email = '') {
+  let tela = $('#trava');
+  if (!tela) document.body.append(tela = Object.assign(document.createElement('div'), { id: 'trava' }));
+  tela.innerHTML = `<div class="marca-app"><h1>Meu Rolê Financeiro</h1></div><p>${esc(recado)}</p>${email ? `<p><small>Conta: ${esc(email)}</small></p>` : ''}
+    <button class="ok" data-a="${email ? 'sair' : 'entrar'}">${email ? 'Entrar com outra conta' : 'Entrar com Google'}</button>`;
+}
+const liberar = () => $('#trava')?.remove();
+const PEDIDO = 'Entre com a conta Google que você informou na compra.';
+if (!localStorage.getItem(ACESSO)) travar(PEDIDO);
+acoes.entrar = () => alert('Sem conexão com o Google. Confira a internet e abra o app de novo.');
+
 function cartaoSync() {
   if (!FIREBASE) return '';
   return `<h2>Sincronização</h2><div class="card">${usuario
@@ -131,6 +146,9 @@ async function ligarSync() {
   const [app, auth, fs] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${SDK}firebase-${m}.js`)));
   const a = app.initializeApp(FIREBASE), conta = auth.getAuth(a), banco = fs.getFirestore(a);
   nuvem = { ref: uid => fs.doc(banco, 'usuarios', uid), setDoc: fs.setDoc };
+  // true ou false quando o servidor responde; null sem internet (vale o que já estava guardado).
+  const naLista = u => fs.getDocFromServer(fs.doc(banco, 'compradores', u.email))
+    .then(d => d.exists(), e => e.code === 'permission-denied' ? false : null);
   acoes.entrar = () => auth.signInWithPopup(conta, new auth.GoogleAuthProvider())
     .catch(e => alert('Não consegui entrar: ' + e.code));
   acoes.sair = () => { sessionStorage.removeItem(CHAVE_AGENDA); auth.signOut(conta); };
@@ -148,14 +166,25 @@ async function ligarSync() {
     });
   };
   let parar;
-  auth.onAuthStateChanged(conta, u => {
+  auth.onAuthStateChanged(conta, async u => {
     parar?.();
+    parar = undefined;
     usuario = u;
     // Primeiro nome da conta, guardado para a saudação aparecer mesmo sem internet.
     const nome = u?.displayName?.trim().split(/\s+/)[0];
     if (nome) localStorage.setItem('meucaixa.nome', nome); else localStorage.removeItem('meucaixa.nome');
     situacao = 'Conectando…';
-    if (u) parar = fs.onSnapshot(nuvem.ref(u.uid), { includeMetadataChanges: true }, receber,
+    desenhar();
+    if (!u) { localStorage.removeItem(ACESSO); return travar(PEDIDO); }
+    const pode = await naLista(u);
+    if (usuario !== u) return;
+    if (pode) localStorage.setItem(ACESSO, u.email);
+    else if (pode === false || localStorage.getItem(ACESSO) !== u.email) {
+      localStorage.removeItem(ACESSO);
+      return travar(pode === false ? 'Este e-mail ainda não tem acesso. Fale com quem te vendeu o app.' : 'Não consegui conferir seu acesso. Confira a internet e abra de novo.', u.email);
+    }
+    liberar();
+    parar = fs.onSnapshot(nuvem.ref(u.uid), { includeMetadataChanges: true }, receber,
       () => dizer('Sem acesso à nuvem. Confira a internet.'));
     desenhar();
   });

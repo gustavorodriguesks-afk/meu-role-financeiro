@@ -227,13 +227,22 @@ const PASSOS = [
       ['baixar', 'Backup', 'Baixe uma cópia e restaure quando quiser.'],
       ['email', 'Suporte', 'Fale com a gente por e-mail.']],
     dica: 'Você pode rever este tutorial em Ajustes → Ver o tutorial.' },
+  { titulo: 'Instale no celular', icone: '📲', area: 'Instalação', resumo: 'Use como um aplicativo de verdade, direto pelo Chrome.',
+    para: 'Instalado, o app ganha ícone próprio e abre em tela cheia, sem a barra do navegador. É o jeito recomendado, melhor que um atalho.',
+    como: ['Abra o app no Chrome.', 'Toque nos três pontinhos ⋮, no canto de cima.', 'Toque em “Instalar app”. Se só aparecer “Adicionar à tela inicial”, toque nele e escolha “Instalar”.', 'Confirme em “Instalar” e abra pelo novo ícone.'],
+    exemplo: ex('<div class="reg"><span>⋮ Menu do Chrome</span></div>', reg('📲 Instalar app', 'Recomendado', '✓', 'pos'), reg('🔗 Adicionar à tela inicial', 'Cria o atalho', '')),
+    tituloItens: 'Outras formas',
+    itens: [['subir', 'Só o atalho', 'No Chrome, toque em ⋮, depois em “Adicionar à tela inicial” e escolha “Criar atalho”. O ícone abre o app pelo navegador.'],
+      ['conta', 'iPhone', 'Toque no botão de compartilhar e depois em “Adicionar à Tela de Início”.'],
+      ['baixar', 'Computador', 'No Chrome, clique no ícone de instalar, no fim da barra de endereço.']],
+    dica: 'Os nomes no menu podem mudar um pouco conforme a versão do Chrome.' },
   { titulo: 'Seus primeiros passos', icone: "🚀", area: "Tudo pronto",
     para: "Quatro passos, poucos minutos, e o app já mostra números de verdade.", resumo: 'Faça nesta ordem e o app já começa certo.', numerado: true,
     itens: [['', 'Cartões e trabalho', 'Em Ajustes, coloque o nome dos cartões e os dias da fatura.'],
       ['', 'Seu saldo', 'No Início, toque no ✏️ do digital e do físico.'],
       ['', 'Suas contas', 'Na aba Contas, cadastre o que vence todo mês.'],
       ['', 'O dia a dia', 'Lance cada gasto na hora: leva poucos segundos.']],
-    dica: 'No celular, abra o menu do navegador e toque em “Adicionar à tela inicial” para usar como aplicativo.' }
+    dica: 'Se ainda não instalou o app, volte um passo e veja como.' }
 ];
 let passo = 0;
 function mostrarTutorial() {
@@ -250,7 +259,7 @@ function mostrarTutorial() {
       ${p.exemplo || ''}
       ${secao('Para que serve', `<p class="para">${p.para}</p>`)}
       ${p.como ? secao('Como usar', `<ol class="como">${p.como.map(c => `<li>${c}</li>`).join('')}</ol>`) : ''}
-      ${secao(p.numerado ? 'Faça nesta ordem' : 'O que você encontra', `<ul class="${p.numerado ? 'numerado' : ''}">${p.itens.map(([icone, t, texto], i) => `<li><span class="selo">${p.numerado ? i + 1 : desenho(icone)}</span><div><b>${t}</b><small>${texto}</small></div></li>`).join('')}</ul>`)}
+      ${secao(p.tituloItens || (p.numerado ? 'Faça nesta ordem' : 'O que você encontra'), `<ul class="${p.numerado ? 'numerado' : ''}">${p.itens.map(([icone, t, texto], i) => `<li><span class="selo">${p.numerado ? i + 1 : desenho(icone)}</span><div><b>${t}</b><small>${texto}</small></div></li>`).join('')}</ul>`)}
       <div class="dica"><b>💡 Dica</b>${p.dica}</div></div>
     <div class="botoes-passo">${passo ? botao('tutVoltar', '', 'Voltar') : ''}${botao(fim ? 'tutFechar' : 'tutAvancar', '', fim ? 'Começar a usar' : 'Próximo', 'ok')}</div></div>`;
 }

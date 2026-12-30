@@ -274,9 +274,126 @@ function lucroTrabalho(m) {
   return `<div class="card">${linhaInfo('<b>Lucro do trabalho</b>', brl(ent - gasto), `${nomeCurto(m)}: recebeu ${brl(ent)} e gastou ${brl(gasto)} em ${esc(AREAS.estudio)}`, ent < gasto ? 'neg' : 'pos')}</div>`;
 }
 
+/* ---------- código de barras de boleto e conta ---------- */
+const BANCOS = { '001': 'Banco do Brasil', '033': 'Santander', '077': 'Inter', '104': 'Caixa', '237': 'Bradesco', '260': 'Nubank', '336': 'C6', '341': 'Itaú', '422': 'Safra', '748': 'Sicredi', '756': 'Sicoob' };
+// Contas de consumo e taxas (começam com 8) trazem o tipo no segundo número.
+const SEGMENTOS = { 1: 'Taxa da prefeitura', 2: 'Conta de água', 3: 'Conta de luz ou gás', 4: 'Telefone ou internet', 5: 'Taxa do governo', 6: 'Boleto', 7: 'Multa de trânsito' };
+const mod10 = n => (10 - [...n].reverse().reduce((t, d, i) => { const p = d * (i % 2 ? 1 : 2); return t + (p > 9 ? p - 9 : p); }, 0) % 10) % 10;
+const resto11 = n => [...n].reverse().reduce((t, d, i) => t + d * (2 + i % 8), 0) % 11;
+const dvBoleto = n => { const r = 11 - resto11(n); return r === 0 || r > 9 ? 1 : r; };
+const dvConta11 = n => { const r = resto11(n); return r < 2 ? 0 : r === 10 ? 1 : 11 - r; };
+// O fator de vencimento voltou a 1000 em 22/02/2025: vale a data mais perto de hoje.
+function vencimentoDoFator(fator) {
+  if (!fator) return '';
+  const dia = (base, n) => { const d = new Date(base + 'T12:00'); d.setDate(d.getDate() + n); return d; };
+  const datas = [dia('1997-10-07', fator), ...(fator >= 1000 ? [dia('2025-02-22', fator - 1000)] : [])];
+  return iso(datas.sort((a, b) => Math.abs(a - Date.now()) - Math.abs(b - Date.now()))[0]);
+}
+// Aceita o código de barras (44 números) ou a linha digitável (47 ou 48). Devolve null se não conferir.
+function lerCodigo(texto) {
+  let n = String(texto).replace(/\D/g, '');
+  if (n.length === 47 && n[0] !== '8') n = n.slice(0, 4) + n.slice(32, 47) + n.slice(4, 9) + n.slice(10, 20) + n.slice(21, 31);
+  else if (n.length === 48 && n[0] === '8') n = [0, 12, 24, 36].map(i => n.slice(i, i + 11)).join('');
+  if (n.length !== 44) return null;
+  if (n[0] === '8') {
+    const dv = n[2] === '6' || n[2] === '7' ? mod10 : n[2] === '8' || n[2] === '9' ? dvConta11 : null;
+    if (!dv || dv(n.slice(0, 3) + n.slice(4)) !== Number(n[3])) return null;
+    // 6 e 8 trazem o valor em reais; 7 e 9 são um índice de referência.
+    const d = n.slice(19).match(/^(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
+    return { codigo: n, nome: SEGMENTOS[n[1]] || 'Boleto', valor: n[2] === '6' || n[2] === '8' ? Number(n.slice(4, 15)) : 0, venc: d ? `${d[1]}-${d[2]}-${d[3]}` : '' };
+  }
+  if (dvBoleto(n.slice(0, 4) + n.slice(5)) !== Number(n[4])) return null;
+  return { codigo: n, nome: 'Boleto ' + (BANCOS[n.slice(0, 3)] || '').trim(), valor: Number(n.slice(9, 19)), venc: vencimentoDoFator(Number(n.slice(5, 9))) };
+}
+// Tela de revisão: nada é salvo sem a pessoa conferir.
+function revisarBoleto(b) {
+  const repetida = db.contas.find(c => c.codigo === b.codigo);
+  abrir('Conferir a conta', `<p class="fraco">Confira e complete o que faltar. O nome de quem cobra nem sempre vem no código.</p>
+    ${repetida ? `<div class="aviso ruim"><b>Este código já foi lançado em “${esc(repetida.nome)}”.</b></div>` : ''}` +
+    campo('nome', 'Nome', b.nome.trim(), 'required') + dinheiro('valor', 'Valor', b.valor || undefined) +
+    campo('venc', 'Vencimento', b.venc, 'type="date" required') +
+    botoes('area', 'É pessoal ou de trabalho?', [['pessoal', 'Pessoal'], ['estudio', AREAS.estudio]], 'pessoal') +
+    '<label class="marca"><input type="checkbox" name="repete"> Repete todo mês</label>', d => {
+      const valor = centavos(d.valor);
+      if (valorOk(valor)) return valorOk(valor);
+      db.contas.push({ id: uid(), nome: d.nome.trim(), valor, dia: Number(d.venc.slice(8)), area: d.area, repete: !!d.repete, inicio: d.venc.slice(0, 7), fim: '', desconto: 0, outra: false, codigo: b.codigo });
+      mesContas = d.venc.slice(0, 7);
+    });
+}
+// Chrome no Android tem leitor próprio. iPhone e outros baixam esta biblioteca só na hora de ler.
+function baixarLeitor() {
+  return window.ZXing ? Promise.resolve() : new Promise((ok, falhou) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.integrity = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
+    s.crossOrigin = 'anonymous';
+    s.onload = ok;
+    s.onerror = () => { s.remove(); falhou(new Error('sem leitor')); };
+    document.head.append(s);
+  });
+}
+// Devolve uma função que recebe o vídeo e responde com o que achou no quadro atual.
+async function criarLeitor() {
+  if (window.BarcodeDetector && (await BarcodeDetector.getSupportedFormats?.() ?? ['itf']).includes('itf')) {
+    const nativo = new BarcodeDetector({ formats: ['itf'] });
+    return async video => (await nativo.detect(video).catch(() => [])).map(a => a.rawValue);
+  }
+  await baixarLeitor();
+  const tela = document.createElement('canvas'), leitor = new ZXing.ITFReader();
+  const dicas = new Map([[ZXing.DecodeHintType.TRY_HARDER, true], [ZXing.DecodeHintType.ALLOWED_LENGTHS, [44]]]);
+  return async video => {
+    if (!video.videoWidth) return [];
+    tela.width = video.videoWidth;
+    tela.height = video.videoHeight;
+    tela.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0);
+    try { return [leitor.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(tela))), dicas).getText()]; }
+    catch { return []; } // nenhum código neste quadro
+  };
+}
+let camera = null;
+const desligarCamera = () => { camera?.getTracks().forEach(t => t.stop()); camera = null; };
+$('#modal').addEventListener('close', desligarCamera);
+acoes.boleto = async () => {
+  desligarCamera();
+  janela('📷 Ler código de barras', `<video id="camera" playsinline muted hidden></video><p class="fraco" id="lendo">Abrindo a câmera…</p>
+    <label>Ou cole os números do boleto<textarea id="digitado" rows="3" inputmode="numeric" placeholder="Linha digitável"></textarea></label><p class="erro"></p>`);
+  const f = $('#form');
+  const usar = texto => {
+    const b = lerCodigo(texto);
+    if (!b) return false;
+    desligarCamera();
+    $('#modal').close();
+    revisarBoleto(b);
+    return true;
+  };
+  f.oninput = () => {
+    const n = $('#digitado').value.replace(/\D/g, '');
+    f.querySelector('.erro').textContent = n.length >= 44 && !usar(n) ? 'Esses números não conferem. Veja se copiou todos.' : '';
+  };
+  const aviso = t => { if ($('#lendo')) $('#lendo').textContent = t; };
+  if (!navigator.mediaDevices) return aviso('Este aparelho não lê pela câmera. Cole os números abaixo.');
+  try {
+    const leitor = await criarLeitor();
+    const fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } } });
+    const video = $('#camera');
+    if (!video || !$('#modal').open) return fluxo.getTracks().forEach(t => t.stop());
+    camera = fluxo;
+    video.srcObject = fluxo;
+    video.hidden = false;
+    await video.play();
+    aviso('Vire o celular de lado e encaixe o código de barras inteiro na imagem.');
+    while (camera === fluxo) {
+      if ((await leitor(video)).some(usar)) break;
+      await new Promise(ok => setTimeout(ok, 250));
+    }
+  } catch (e) {
+    aviso(e.message === 'sem leitor' ? 'Para ler pela câmera é preciso internet. Tente de novo ou cole os números abaixo.' : 'Não consegui abrir a câmera. Libere a permissão ou cole os números abaixo.');
+  }
+};
+
 /* ---------- nas telas ---------- */
 const FERRAMENTAS = [
-  ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['saque', '🔁', 'Saque', 'Digital e físico']]],
+  ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas'], ['saque', '🔁', 'Saque', 'Digital e físico']]],
   ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva']]],
   ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela']]]
 ];
@@ -294,6 +411,8 @@ telas.inicio = () => {
   const html = inicioSemNovas(), corte = html.indexOf('<div class="duo">');
   return html.slice(0, corte) + (mes === mesAtivo() ? alertaExagero() : '') + html.slice(corte);
 };
+const contasSemNovas = telas.contas;
+telas.contas = () => botao('boleto', '', '📷 Ler código de barras', 'zap') + contasSemNovas();
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
 telas.clientes = () => lucroTrabalho(mesHoje()) + clientesSemNovas();
 

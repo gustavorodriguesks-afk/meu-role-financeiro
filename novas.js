@@ -275,13 +275,24 @@ function lucroTrabalho(m) {
 }
 
 /* ---------- nas telas ---------- */
-const FERRAMENTAS = [['voz', '🎤', 'Falar'], ['pix', '🧾', 'Comprovante'], ['saque', '🔁', 'Saque'], ['posso', '🤔', 'Posso comprar?'],
-  ['proximos', '📅', 'Próximos meses'], ['guardado', '🐷', 'Guardado'], ['assinaturas', '📺', 'Assinaturas'], ['buscarTudo', '🔎', 'Buscar'], ['resumoMes', '📊', 'Resumo']];
-const grade = () => `<h2>Ferramentas</h2><div class="ferramentas">${FERRAMENTAS.filter(([a]) => a !== 'voz' || Fala).map(([a, e, t]) => botao(a, '', `<span class="emoji">${e}</span>${t}`)).join('')}</div>`;
+const FERRAMENTAS = [
+  ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['saque', '🔁', 'Saque', 'Digital e físico']]],
+  ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva']]],
+  ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela']]]
+];
+// A aba fica antes de Ajustes.
+const ajustesNome = ABAS.ajustes, ajustesIcone = ICONES.ajustes;
+delete ABAS.ajustes;
+delete ICONES.ajustes;
+Object.assign(ABAS, { ferramentas: 'Ferramentas', ajustes: ajustesNome });
+Object.assign(ICONES, { ferramentas: '🧰', ajustes: ajustesIcone });
+telas.ferramentas = () => FERRAMENTAS.map(([titulo, itens]) => `<h2>${titulo}</h2><div class="ferramentas">${itens.filter(([a]) => a !== 'voz' || Fala)
+  .map(([a, e, t, sobre]) => botao(a, '', `<span class="emoji">${e}</span><b>${t}</b><small>${sobre}</small>`)).join('')}</div>`).join('');
+
 const inicioSemNovas = telas.inicio, extratoSemNovas = telas.lanc, clientesSemNovas = telas.clientes;
 telas.inicio = () => {
   const html = inicioSemNovas(), corte = html.indexOf('<div class="duo">');
-  return html.slice(0, corte) + (mes === mesAtivo() ? alertaExagero() : '') + grade() + html.slice(corte);
+  return html.slice(0, corte) + (mes === mesAtivo() ? alertaExagero() : '') + html.slice(corte);
 };
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
 telas.clientes = () => lucroTrabalho(mesHoje()) + clientesSemNovas();

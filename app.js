@@ -408,7 +408,7 @@ const telas = {
     const painel = !meu.length ? '' : resumo([['Total', brl(tudo)], ['Pago', brl(ja), 'pos'], ['Falta', brl(tudo - ja), tudo > ja ? 'neg' : '']]) +
       `<div class="andamento"><div class="medidor"><i style="width:${tudo ? ja / tudo * 100 : 0}%"></i></div><small>${pagas.length} de ${meu.length} ${meu.length === 1 ? 'conta paga' : 'contas pagas'}${atrasadas ? ` · <span class="neg">${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}</span>` : ''}</small></div>`;
     return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<h2>Do meu saldo · ${total(meu)}</h2>${itens(meu)}
-      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
+      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary><div class="acoes">${botao('nomePessoa', '', '✏️ Renomear')}</div>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
@@ -616,8 +616,8 @@ function formLanc(l, meio) {
 
 function formConta(c) {
   abrir(c ? 'Editar conta' : 'Nova conta',
-    campo('nome', 'Nome', c?.nome, 'required') + (db.config.pessoa || c?.outra ? `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['outra', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
-      `<label><input type="radio" name="quem" value="${k}" ${(k === 'outra') === !!c?.outra ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` : '') + dinheiro('valor', 'Valor', c?.valor) +
+    campo('nome', 'Nome', c?.nome, 'required') + `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['outra', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
+      `<label><input type="radio" name="quem" value="${k}" ${(k === 'outra') === !!c?.outra ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` + dinheiro('valor', 'Valor', c?.valor) +
     campo('desconto', 'Desconto (%) pagando antes do vencimento', c?.desconto || '', 'type="number" min="0" max="99"') +
     campo('dia', 'Dia do vencimento', c?.dia || 5, 'type="number" min="1" max="31" required') + listaArea(c?.area) +
     lista('repete', 'Repetição', [['1', 'Todo mês'], ['', 'Só neste mês']], c ? (c.repete ? '1' : '') : '1') +
@@ -753,6 +753,10 @@ const acoes = {
       ajustar(meio, txt.startsWith('-') ? -v : v);
     });
   },
+  nomePessoa: () => abrir('Renomear', campo('pessoa', 'Nome de quem divide contas com você', db.config.pessoa, 'required maxlength="20"'), d => {
+    if (!d.pessoa.trim()) return 'Escreva um nome.';
+    db.config.pessoa = d.pessoa.trim();
+  }),
   personalizar: () => {
     const c = db.config;
     const dia = (nome, rotulo, v) => campo(nome, rotulo, v, 'type="number" min="1" max="28" required');

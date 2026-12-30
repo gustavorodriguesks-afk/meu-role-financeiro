@@ -207,7 +207,7 @@ const PASSOS = [
       ['baixar', 'Desconto', 'Informe o desconto para quem paga antes do vencimento.'],
       ['personalizar', 'Organizar', 'Segure um card e arraste para mudar a ordem.'],
       ['tema', 'Cores dos cards', 'Vermelho: atrasada. Dourado: vence em até 3 dias. Verde: paga. O topo mostra total, pago e o que falta.']],
-    dica: 'Divide contas com alguém? Coloque o nome em Cartões e trabalho, e as contas da pessoa ficam separadas.' },
+    dica: 'Divide contas com alguém? Ao criar a conta, escolha em "Quem paga?". Para pôr o nome da pessoa, abra a lista dela e toque em Renomear.' },
   { titulo: 'Clientes', icone: "🤝", area: "Trabalho",
     para: "Mostra quem já deu sinal, quem falta pagar e quando é cada atendimento.",
     como: ["Toque em “+ Cliente” e informe o valor combinado.", "Anote o sinal, a data e o horário.", "Quando receber o restante, toque em “Receber”."], resumo: 'Para quem trabalha por conta própria: sinais, horários e o que falta receber.',

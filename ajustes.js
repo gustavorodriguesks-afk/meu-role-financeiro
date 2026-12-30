@@ -125,6 +125,7 @@ telas.ajustes = () => {
       linha('subir', 'Restaurar backup', 'importar', { fim: '' })) +
     grupo('Ajuda',
       linha('tutorial', 'Ver o tutorial', 'tutorial') +
+      linha('tutorial', 'Guia completo', 'guia') +
       linha('email', 'Falar com o suporte', 'suporte', { sub: SUPORTE }) +
       linha('copiar', 'Copiar o e-mail do suporte', 'copiarSuporte', { fim: '' })) +
     `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div>`;
@@ -249,7 +250,7 @@ const PASSOS = [
       ['som', 'Sons', 'Ligue ou desligue.'],
       ['baixar', 'Backup', 'Baixe uma cópia e restaure quando quiser.'],
       ['email', 'Suporte', 'Fale com a gente por e-mail.']],
-    dica: 'Você pode rever este tutorial em Ajustes → Ver o tutorial.' },
+    dica: 'Reveja o tour em Ajustes → Ver o tutorial, e este texto em Guia completo.' },
   { titulo: 'Instale no celular', icone: '📲', area: 'Instalação', resumo: 'Use como um aplicativo de verdade, direto pelo Chrome.',
     para: 'Instalado, o app ganha ícone próprio e abre em tela cheia, sem a barra do navegador. É o jeito recomendado, melhor que um atalho.',
     como: ['Abra o app no Chrome e toque em “Instalar”, no Início. Se não funcionar, siga os passos abaixo.', 'Toque nos três pontinhos ⋮, no canto de cima.', 'Toque em “Instalar app”. Se só aparecer “Adicionar à tela inicial”, toque nele e escolha “Instalar”.', 'Confirme em “Instalar” e abra pelo novo ícone.'],
@@ -287,23 +288,111 @@ function mostrarTutorial() {
     <div class="botoes-passo">${passo ? botao('tutVoltar', '', 'Voltar') : ''}${botao(fim ? 'tutFechar' : 'tutAvancar', '', fim ? 'Começar a usar' : 'Próximo', 'ok')}</div></div>`;
 }
 
+/* ---------- tour guiado: cards flutuando sobre as próprias abas ---------- */
+// [aba, o que destacar, ícone, título, texto]. Sem destaque, o card fica no meio da tela.
+const TOUR = [
+  ['inicio', '', '👋', 'Vamos dar uma volta?', 'Vou passar pelas abas e mostrar o que cada coisa faz. Leva uns 2 minutos, e dá para pular quando quiser.'],
+  ['inicio', '#tela .topo-inicio', '🧮', 'Quanto sobra', 'Seu saldo menos o que ainda falta pagar no mês. É o número para olhar antes de gastar.'],
+  ['inicio', '#tela .duo', '✏️', 'Seu dinheiro', 'Toque no lápis e diga quanto tem no banco e em mãos. Depois o app soma e desconta sozinho.'],
+  ['inicio', '[data-a="olho"]', '👁️', 'Esconder saldos', 'Um toque esconde os seus saldos de quem estiver olhando.'],
+  ['inicio', 'header .mes', '🗓️', 'Mudar de mês', 'As setas levam para meses passados ou futuros. O botão redondo volta para o mês atual.'],
+  ['inicio', '#tela .conta-mes', '📊', 'A conta do mês', 'Saldo, menos contas, menos cartões. Mais abaixo vêm os gráficos.'],
+  ['inicio', '#tela .finalizar', '✅', 'Finalizar o mês', 'Guarda o resultado e começa o próximo. Dá para reabrir.'],
+  ['lanc', '#tela [data-a="novoLanc"]', '➕', 'Lançar um gasto', 'Toque aqui, escolha saída ou entrada, o valor e a categoria.'],
+  ['lanc', '#tela .filtros', '💳', 'Conta ou Cartão', 'Troque entre o seu dinheiro e a fatura do cartão.'],
+  ['cartao', '#tela .fatura', '🧾', 'Sua fatura', 'Anote compras ou fotografe a nota. No fechamento, a fatura vai para as Contas.'],
+  ['contas', '#tela [data-a="novaConta"]', '📅', 'Contas a vencer', 'Cadastre aluguel, luz, parcelas. Pagou? Toque no ✓. Para editar, toque no card.'],
+  ['contas', '#tela [data-a="boleto"]', '📷', 'Código de barras', 'Aponte a câmera para o boleto, confira os dados e salve.'],
+  ['clientes', '#tela [data-a="novoTrab"]', '🤝', 'Clientes', 'Para quem trabalha por conta: valor combinado, sinal, horário e quanto falta receber.'],
+  ['ferramentas', '#tela .ferramentas >> 0', '🎤', 'Lançar mais rápido', 'Falar o gasto, ler comprovante do Pix ou um boleto, e registrar saque.'],
+  ['ferramentas', '#tela .ferramentas >> 1', '🤔', 'Decidir melhor', 'Posso comprar? Próximos meses e o dinheiro guardado.'],
+  ['ferramentas', '#tela .ferramentas >> 2', '🔎', 'Acompanhar', 'Assinaturas, busca em todos os meses e o resumo do mês.'],
+  ['ajustes', '#tela .grupo', '🎨', 'Do seu jeito', 'Tema, cores e foto de fundo.'],
+  ['ajustes', '#tela .grupo >> 2', '💾', 'Guarde uma cópia', 'Baixe um backup de vez em quando.'],
+  ['ajustes', '#tela .instalar', '📲', 'Instale no celular', 'No Chrome, toque em “Instalar” (ou ⋮ e “Instalar app”). No iPhone, Compartilhar e “Adicionar à Tela de Início”.'],
+  ['inicio', '', '🚀', 'Agora é com você', '1. Em Ajustes, nome dos cartões e dias da fatura.<br>2. No Início, seu saldo.<br>3. Em Contas, o que vence todo mês.<br>4. Anote cada gasto na hora.'],
+];
+let parada = 0;
+function mostrarTour() {
+  let tela = $('#tour');
+  if (!tela) {
+    document.body.append(tela = Object.assign(document.createElement('div'), { id: 'tour' }));
+    tela.innerHTML = '<div class="foco"></div><div class="na-aba"></div><div class="balao" role="dialog" aria-label="Tutorial"></div>';
+  }
+  const [nova, , icone, titulo, texto] = TOUR[parada], fim = parada === TOUR.length - 1;
+  aba = nova;
+  pagina = '';
+  desenhar();
+  tela.querySelector('.balao').innerHTML = `<div class="balao-meio">
+      <div class="passo-topo"><small>${parada + 1} de ${TOUR.length} · ${ABAS[nova === 'cartao' ? 'lanc' : nova]}</small><button data-a="tourFechar">${fim ? 'Fechar' : 'Pular'}</button></div>
+      <div class="progresso"><i style="width:${(parada + 1) / TOUR.length * 100}%"></i></div>
+      <h3><span aria-hidden="true">${icone}</span>${titulo}</h3><p>${texto}</p>
+      ${fim ? '<button class="guia" data-a="tourGuia">Ver o guia completo</button>' : ''}
+      <div class="botoes-passo">${parada ? botao('tourVoltar', '', 'Voltar') : ''}${botao(fim ? 'tourFechar' : 'tourAvancar', '', fim ? 'Começar a usar' : parada ? 'Próximo' : 'Vamos lá', 'ok')}</div></div>`;
+  posicionarTour();
+}
+// Põe o destaque sobre o elemento e o card onde sobrar espaço.
+function posicionarTour() {
+  const tela = $('#tour');
+  if (!tela) return;
+  const [seletor, n = 0] = TOUR[parada][1].split(' >> ');
+  const alvo = seletor ? document.querySelectorAll(seletor)[n] : null;
+  const foco = tela.querySelector('.foco'), balao = tela.querySelector('.balao'), naAba = tela.querySelector('.na-aba');
+  const cabecalho = $('header').getBoundingClientRect(), topo = cabecalho.width < innerWidth ? 0 : cabecalho.height;
+  scrollTo(0, 0);
+  if (alvo?.closest('#tela')) scrollBy({ top: alvo.getBoundingClientRect().top - topo - 12, behavior: 'instant' });
+  const r = alvo?.getBoundingClientRect(), altura = balao.offsetHeight, largura = balao.offsetWidth;
+  const prender = (v, max) => Math.max(12, Math.min(v, max - 12));
+  if (r && r.height) {
+    let cima = altura + 26, alto = Math.min(r.height, innerHeight * .45), y;
+    if (r.top + alto + cima <= innerHeight) y = r.top + alto + 14;
+    else if (r.top >= cima) y = r.top - altura - 14;
+    else { y = innerHeight - altura - 12; alto = Math.max(40, y - r.top - 14); }
+    Object.assign(foco.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: alto + 12 + 'px' });
+    Object.assign(balao.style, { left: prender(r.left + r.width / 2 - largura / 2, innerWidth - largura) + 'px', top: prender(y, innerHeight - altura) + 'px' });
+  } else {
+    Object.assign(foco.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
+    Object.assign(balao.style, { left: (innerWidth - largura) / 2 + 'px', top: (innerHeight - altura) / 2 + 'px' });
+  }
+  // Anel na aba do rodapé, para a pessoa saber onde está.
+  const botaoAba = $('#abas button.on')?.getBoundingClientRect();
+  const coberto = botaoAba && parseFloat(balao.style.top) + altura > botaoAba.top;
+  naAba.hidden = !botaoAba || !r || coberto;
+  if (!naAba.hidden) Object.assign(naAba.style, { left: botaoAba.left + 'px', top: botaoAba.top + 'px', width: botaoAba.width + 'px', height: botaoAba.height + 'px' });
+}
+function fecharTour() {
+  localStorage.setItem(VISTO, 'sim');
+  $('#tour')?.remove();
+  aba = 'inicio';
+  desenhar();
+  scrollTo(0, 0);
+}
+addEventListener('resize', posicionarTour);
+
 // No celular, arrastar para o lado troca de passo.
 let toque = null;
-document.addEventListener('touchstart', e => { toque = e.target.closest('#tutorial') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchstart', e => { toque = e.target.closest('#tutorial, #tour') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', e => {
   if (!toque) return;
   const x = e.changedTouches[0].clientX - toque[0], y = e.changedTouches[0].clientY - toque[1];
   toque = null;
   if (Math.abs(x) < 60 || Math.abs(x) < Math.abs(y) * 1.5) return;
-  const novo = passo + (x < 0 ? 1 : -1);
-  if (novo >= 0 && novo < PASSOS.length) { passo = novo; mostrarTutorial(); }
+  const d = x < 0 ? 1 : -1;
+  if ($('#tutorial')) {
+    if (passo + d >= 0 && passo + d < PASSOS.length) { passo += d; mostrarTutorial(); }
+  } else if ($('#tour') && parada + d >= 0 && parada + d < TOUR.length) { parada += d; mostrarTour(); }
 });
 
 Object.assign(acoes, {
   pagina: nome => { pagina = nome; desenhar(); scrollTo(0, 0); },
   alvo: nome => { alvo = nome; desenhar(); },
   cor: c => { db.ajustes = { ...db.ajustes, tema: temaAtual(), [alvo]: c }; salvar(); },
-  tutorial: () => { passo = 0; mostrarTutorial(); },
+  tutorial: () => { parada = 0; mostrarTour(); },
+  guia: () => { passo = 0; mostrarTutorial(); },
+  tourAvancar: () => { parada++; mostrarTour(); },
+  tourVoltar: () => { parada--; mostrarTour(); },
+  tourFechar: () => fecharTour(),
+  tourGuia: () => { fecharTour(); passo = 0; mostrarTutorial(); },
   tutAvancar: () => { passo++; mostrarTutorial(); },
   tutVoltar: () => { passo--; mostrarTutorial(); },
   tutFechar: () => { localStorage.setItem(VISTO, 'sim'); $('#tutorial')?.remove(); },
@@ -352,4 +441,4 @@ acoes.aba = v => { pagina = ''; irPara(v); };
 
 window.aplicarTema = aplicarTema;
 desenhar();
-if (!localStorage.getItem(VISTO) && !temDados()) mostrarTutorial();
+if (!localStorage.getItem(VISTO) && !temDados()) mostrarTour();

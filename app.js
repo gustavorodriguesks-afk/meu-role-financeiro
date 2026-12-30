@@ -243,7 +243,7 @@ const ICONES_CONTA = [
   [/internet|wi-?fi|fibra/, '🌐'], [/celular|telefone|\bchip\b|\bvivo\b|\bclaro\b|\btim\b|\boi\b/, '📱'], [/\bluz\b|energia|eletric|enel|cemig|cpfl/, '💡'],
   [/agua|saneamento|sabesp|copasa/, '💧'], [/\bgas\b|botijao/, '🔥'], [/aluguel|condominio|\bcasa\b|moradia|financiamento|iptu/, '🏠'],
   [/netflix|prime video|disney|\bhbo|globoplay|streaming|\btv\b/, '📺'], [/spotify|deezer|musica/, '🎵'], [/\bjogo|game|xbox|playstation|steam/, '🎮'],
-  [/academia|\bgym\b|crossfit|pilates/, '🏋️'], [/dentista|odonto/, '🦷'], [/saude|medico|unimed|hapvida|plano/, '🏥'], [/farmacia|remedio/, '💊'],
+  [/jiu|judo|karate|taekwondo|capoeira|kimono|kung ?fu/, '🥋'], [/boxe|muay|\bmma\b|\bluta/, '🥊'], [/academia|\bgym\b|crossfit|pilates/, '🏋️'], [/dentista|odonto/, '🦷'], [/saude|medico|unimed|hapvida|plano/, '🏥'], [/farmacia|remedio/, '💊'],
   [/escola|faculdade|curso|mensalidade|colegio/, '🎓'], [/creche|\bfilh|bebe|fralda/, '🍼'], [/\bpet\b|racao|veterinari|cachorro|\bgato/, '🐾'],
   [/mercado|feira|compras/, '🛒'], [/lanche|ifood|pizza|restaurante|marmita/, '🍔'], [/roupa|\bloja|calcado|tenis/, '👕'], [/cabelo|salao|barbe|unha|estetica/, '💇'],
   [/cartao|fatura|nubank|inter\b|\bitau|bradesco|santander/, '💳'], [/emprestimo|parcela|divida|\bbanco|caixa/, '🏦'], [/seguro/, '🛡️'],
@@ -251,6 +251,10 @@ const ICONES_CONTA = [
   [/igreja|dizimo|oferta/, '⛪'], [/presente|aniversario/, '🎁'], [/viagem|passeio|ferias/, '✈️']
 ];
 const emojiConta = nome => { const n = semAcento(nome); return ICONES_CONTA.find(([r]) => r.test(n))?.[1] || '📄'; };
+// O ícone escolhido na conta vale mais que o do nome.
+const iconeDe = c => c.icone || emojiConta(c.nome);
+const escolhaIcone = atual => `<fieldset class="icones-conta"><legend>Ícone</legend>${['', ...new Set([...ICONES_CONTA.map(x => x[1]), '📄'])]
+  .map(i => `<label><input type="radio" name="icone" value="${i}" ${i === (atual || '') ? 'checked' : ''}><span>${i || 'Auto'}</span></label>`).join('')}</fieldset>`;
 function itemConta(c) {
   const comDesconto = !c.pago && c.desconto && hoje() < c.venc;
   const aviso = !c.pago && c.desconto ? `<small>${c.desconto}% de desconto pagando antes de ${dataBR(c.venc)}${comDesconto ? '' : ' (prazo passou)'}</small>` : '';
@@ -258,7 +262,7 @@ function itemConta(c) {
   const atrasada = !c.pago && c.venc < hoje();
   const falta = Math.round((new Date(c.venc + 'T12:00') - new Date(hoje() + 'T12:00')) / 864e5);
   const quando = c.pago ? 'Paga' : atrasada ? `Atrasada há ${-falta} ${falta === -1 ? 'dia' : 'dias'}` : falta === 0 ? 'Vence hoje' : falta === 1 ? 'Vence amanhã' : `Vence em ${falta} dias`;
-  return `<div class="card conta ${c.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= 3 ? 'st-perto' : ''}" data-conta="${esc(c.id)}" data-mes="${esc(c.mesRef || mesContas)}" data-pago="${esc(c.pago?.id || '')}"><div class="linha"><div><span class="emoji">${emojiConta(c.nome)}</span> ${esc(c.nome)}
+  return `<div class="card conta ${c.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= 3 ? 'st-perto' : ''}" data-conta="${esc(c.id)}" data-mes="${esc(c.mesRef || mesContas)}" data-pago="${esc(c.pago?.id || '')}"><div class="linha"><div><span class="emoji">${iconeDe(c)}</span> ${esc(c.nome)}
     <small class="${atrasada ? 'neg' : ''}">${quando} · ${dataBR(c.venc)} · ${AREAS[c.area] || ''}</small>${parcela}${aviso}</div>
     <b class="valor">${brl(c.pago ? c.pago.valor : valorConta(achar('contas', c.id), c.venc, hoje()))}</b></div>
     <div class="acoes icones">${c.pago
@@ -551,7 +555,7 @@ document.addEventListener('click', e => { if (e.target.closest('button, summary,
 
 function abrir(titulo, html, aoSalvar) {
   const f = $('#form');
-  f.innerHTML = `<h3>${titulo}</h3>${html}<p class="erro"></p><div class="acoes"><button type="button" data-a="fechar">Cancelar</button><button class="ok">Salvar</button></div>`;
+  f.innerHTML = `<h3 tabindex="-1" autofocus>${titulo}</h3>${html}<p class="erro"></p><div class="acoes"><button type="button" data-a="fechar">Cancelar</button><button class="ok">Salvar</button></div>`;
   f.oninput = null;
   f.onsubmit = e => {
     e.preventDefault();
@@ -687,6 +691,7 @@ function formConta(c) {
     lista('repete', 'Repetição', [['1', 'Todo mês'], ['', 'Só neste mês']], c ? (c.repete ? '1' : '') : '1') +
     campo('inicio', 'Começa em', c?.inicio || mesContas, 'type="month" required') +
     campo('fim', 'Última parcela em (deixe vazio se não acaba)', c?.fim || '', 'type="month"') +
+    escolhaIcone(c?.icone) +
     `<label class="marca"><input type="checkbox" name="lembrar" ${c?.lembrar ? 'checked' : ''}> Lembrar na minha Agenda do Google</label>`,
     d => {
       const valor = centavos(d.valor);
@@ -697,7 +702,7 @@ function formConta(c) {
         if (!d.pessoaNova.trim()) return 'Escreva o nome da pessoa.';
         db.config.pessoa = d.pessoaNova.trim();
       }
-      gravar('contas', c, { nome: d.nome.trim(), valor, dia: Number(d.dia), area: d.area, repete: !!d.repete, inicio: d.inicio, fim: d.fim, desconto: Number(d.desconto) || 0, outra: d.quem === 'outra', lembrar: !!d.lembrar });
+      gravar('contas', c, { nome: d.nome.trim(), valor, dia: Number(d.dia), area: d.area, repete: !!d.repete, inicio: d.inicio, fim: d.fim, desconto: Number(d.desconto) || 0, outra: d.quem === 'outra', lembrar: !!d.lembrar, icone: d.icone || '' });
       const salva = c || db.contas.at(-1);
       if (d.lembrar || c?.lembrou) { window.agendar?.(salva.id, d.lembrar ? lembrete(salva) : null); salva.lembrou = !!d.lembrar; }
     });

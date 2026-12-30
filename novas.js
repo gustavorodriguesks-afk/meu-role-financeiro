@@ -11,7 +11,7 @@ const media = v => v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length
 // Janela só para ver, com um botão de fechar.
 function janela(titulo, html) {
   const f = $('#form');
-  f.innerHTML = `<h3>${titulo}</h3>${html}<div class="acoes"><button type="button" data-a="fechar">Fechar</button></div>`;
+  f.innerHTML = `<h3 tabindex="-1" autofocus>${titulo}</h3>${html}<div class="acoes"><button type="button" data-a="fechar">Fechar</button></div>`;
   f.oninput = null;
   f.onsubmit = e => e.preventDefault();
   if (!$('#modal').open) $('#modal').showModal();
@@ -212,7 +212,7 @@ acoes.guardado = () => {
 
 /* ---------- assinaturas ---------- */
 function assinaturas() {
-  const contas = db.contas.filter(c => c.repete && !c.fim && !c.outra && (/assinatura|plano|mensalidade/.test(semAcento(c.nome)) || ['📺', '🎵', '🎮', '☁️', '🏋️'].includes(emojiConta(c.nome))))
+  const contas = db.contas.filter(c => c.repete && !c.fim && !c.outra && (/assinatura|plano|mensalidade/.test(semAcento(c.nome)) || ['📺', '🎵', '🎮', '☁️', '🏋️'].includes(iconeDe(c))))
     .map(c => ({ nome: c.nome, valor: c.valor, onde: 'conta' }));
   const cartao = db.fixos.filter(f => f.base.tipo === 'saida').map(f => ({ nome: f.base.desc || f.base.cat, valor: f.base.valor, onde: 'cartão' }));
   return [...contas, ...cartao].sort((a, b) => b.valor - a.valor);

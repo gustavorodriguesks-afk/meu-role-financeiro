@@ -222,6 +222,7 @@ const PASSOS = [
     itens: [['categoria', 'Cadastrar', 'Em “+ Conta”: todo mês ou só uma vez, com última parcela se tiver.'],
       ['conta', 'Pagar', 'Toque no ✓, ou arraste o card para a direita, e o valor sai do seu saldo.'],
       ['personalizar', 'Editar ou apagar', 'Toque no card ou arraste para a esquerda. Apagou sem querer? Toque em “Desfazer”.'],
+      ['cores', 'Ícone', 'Sai sozinho pelo nome. Na edição da conta dá para escolher outro.'],
       ['baixar', 'Desconto', 'Informe o desconto para quem paga antes do vencimento.'],
       ['subir', 'Organizar', 'Segure um card e arraste para mudar a ordem.'],
       ['tutorial', 'Lembrete e calendário', 'Marque o lembrete na conta para ir à sua Agenda do Google. O calendário fica no fim da tela.'],

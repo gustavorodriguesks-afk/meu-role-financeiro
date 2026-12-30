@@ -45,7 +45,6 @@ acoes.repetir = (_, id) => {
   if (meio === 'cartao') f.elements.cartao.value = cartaoDe(l);
   f.elements.data.value = hoje();
   f.elements.valor.value = '';
-  f.elements.valor.focus();
 };
 
 const botoesRelatorio = () => `<div class="acoes relatorio">${botao('planilhaMes', '', '📄 Planilha do mês')}${botao('pdfMes', '', '🖨️ Relatório em PDF')}</div>`;

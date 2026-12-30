@@ -410,3 +410,5 @@ html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
 .acoes.rapidas button:active i{transform:scale(1.35) rotate(-8deg)}
 .acoes.rapidas .ok i{font-weight:800}
 .acoes.rapidas .sair:active{box-shadow:0 0 0 3px #ff8a8077;border-color:#ff8a80}
+.duo{position:relative}.duo .troca-dinheiro{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;padding:0;border-radius:50%;border:2px solid var(--cor);font-size:15px;box-shadow:0 3px 10px #0007;z-index:1}
+.duo .troca-dinheiro:active{transform:scale(.9)}

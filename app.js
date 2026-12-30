@@ -421,7 +421,7 @@ const telas = {
     ${proximas.length ? `<div class="linha"><h2>Próximas contas</h2>${botao('aba', '', 'Ver todas', 'ver-todas').replace('data-id=""', 'data-v="contas"')}</div>` + proximas.slice(0, 3).map(c => c.fatura ? itemFatura(c) : itemConta(c)).join('') : ''}
     <div class="duo">${Object.entries({ digital, fisico }).map(([k, v]) =>
       `<div class="card saldo">${agora ? `<button class="lapis" data-a="ajustarSaldo" data-v="${k}" aria-label="Editar dinheiro ${MEIOS[k].toLowerCase()}">✎</button>` : ''}
-      <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${saldoBR(v)}</b></div>`).join('')}</div>
+      <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${saldoBR(v)}</b></div>`).join('')}${agora ? '<button type="button" class="troca-dinheiro" data-a="saque" aria-label="Saque ou depósito" title="Saque ou depósito">🔁</button>' : ''}</div>
     ${conta}
     ${agora ? `<div class="card linha receber"><span>A receber<small>o que os clientes ainda devem</small></span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>

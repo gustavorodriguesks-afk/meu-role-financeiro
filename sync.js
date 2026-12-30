@@ -58,7 +58,8 @@ function evento(t) {
 }
 
 window.agendar = (id, t) => {
-  guardarFila({ ...fila(), [id]: t ? evento(t) : null });
+  // Lembrete de conta já vem pronto; atendimento é montado aqui.
+  guardarFila({ ...fila(), [id]: t ? t.pronto || evento(t) : null });
   enviarAgenda();
 };
 

@@ -100,7 +100,7 @@ fieldset.botoes{grid-template-columns:none;grid-auto-flow:column;grid-auto-colum
 fieldset input[name=tipo][value=saida]:checked+span{background:var(--vermelho);border-color:var(--vermelho)}fieldset input[name=tipo][value=entrada]:checked+span{background:var(--verde);border-color:var(--verde)}
 fieldset[hidden]{display:none}
 .planilha td.lixo{padding:2px;text-align:center}.planilha .lixo button{border:0;background:none;padding:4px 6px;font-size:14px}
-details.dela{margin-top:16px}details.dela summary{font-size:15px;font-weight:600;padding:8px 0}
+details.dela{margin-top:16px}details.dela summary{font-size:15px;font-weight:600;padding:8px 0}details.dela summary .lapis-nome{background:none;border:0;box-shadow:none;padding:4px 6px;margin:0 2px;min-height:0;width:auto;font-size:14px}
 .card.conta{padding:8px 12px}.conta>.acoes.icones{gap:4px}.conta>.acoes.icones button,.colunas .conta>.acoes.icones button{width:34px;height:27px;font-size:13px;border-radius:9px}
 .conta small.data{color:var(--fraco)}
 /* Fundo verde esmeralda com cifrões espalhados. */

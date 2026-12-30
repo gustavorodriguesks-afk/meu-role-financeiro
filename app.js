@@ -409,8 +409,8 @@ const telas = {
     const atrasadas = meu.filter(x => !x.pago && x.venc < hoje()).length;
     const painel = !meu.length ? '' : resumo([['Total', brl(tudo)], ['Pago', brl(ja), 'pos'], ['Falta', brl(tudo - ja), tudo > ja ? 'neg' : '']]) +
       `<div class="andamento"><div class="medidor"><i style="width:${tudo ? ja / tudo * 100 : 0}%"></i></div><small>${pagas.length} de ${meu.length} ${meu.length === 1 ? 'conta paga' : 'contas pagas'}${atrasadas ? ` · <span class="neg">${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}</span>` : ''}</small></div>`;
-    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<details class="dela" ${minhaAberta ? 'open' : ''} ontoggle="minhaAberta = this.open"><summary>Do meu saldo · ${total(meu)}</summary>${itens(meu)}</details>
-      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary><div class="acoes">${botao('nomePessoa', '', '✏️ Renomear')}</div>${itens(dela)}</details>` : ''}`;
+    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<details class="dela" ${minhaAberta ? 'open' : ''} ontoggle="minhaAberta = this.open"><summary>${botao('nomeMeu', '', '✏️', 'lapis-nome')}${esc(db.config.meu || 'Do meu saldo')} · ${total(meu)}</summary>${itens(meu)}</details>
+      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${botao('nomePessoa', '', '✏️', 'lapis-nome')}${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
@@ -617,9 +617,11 @@ function formLanc(l, meio) {
 }
 
 function formConta(c) {
+  // Sem ninguém cadastrado, a divisão é opcional: o "＋" abre o campo do nome.
+  const semPessoa = !db.config.pessoa && !c?.outra;
   abrir(c ? 'Editar conta' : 'Nova conta',
-    campo('nome', 'Nome', c?.nome, 'required') + `<fieldset><legend>Quem paga?</legend>${[['eu', 'Do meu saldo'], ['outra', esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
-      `<label><input type="radio" name="quem" value="${k}" ${(k === 'outra') === !!c?.outra ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` + dinheiro('valor', 'Valor', c?.valor) +
+    campo('nome', 'Nome', c?.nome, 'required') + `<fieldset><legend>Quem paga?</legend>${[['eu', esc(db.config.meu || 'Do meu saldo')], ['outra', semPessoa ? '＋ Conta dividida' : esc(db.config.pessoa || 'Outra pessoa')]].map(([k, v]) =>
+      `<label><input type="radio" name="quem" value="${k}" ${(k === 'outra') === !!c?.outra ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>` + (semPessoa ? campo('pessoaNova', 'Nome da pessoa', '', 'maxlength="20"') : '') + dinheiro('valor', 'Valor', c?.valor) +
     campo('desconto', 'Desconto (%) pagando antes do vencimento', c?.desconto || '', 'type="number" min="0" max="99"') +
     campo('dia', 'Dia do vencimento', c?.dia || 5, 'type="number" min="1" max="31" required') + listaArea(c?.area) +
     lista('repete', 'Repetição', [['1', 'Todo mês'], ['', 'Só neste mês']], c ? (c.repete ? '1' : '') : '1') +
@@ -630,8 +632,18 @@ function formConta(c) {
       if (valorOk(valor)) return valorOk(valor);
       if (!/^\d{4}-\d{2}$/.test(d.inicio)) return 'Informe o mês no formato 2027-01.';
       if (d.fim && (!/^\d{4}-\d{2}$/.test(d.fim) || d.fim < d.inicio)) return 'A última parcela não pode ser antes do começo.';
+      if (semPessoa && d.quem === 'outra') {
+        if (!d.pessoaNova.trim()) return 'Escreva o nome da pessoa.';
+        db.config.pessoa = d.pessoaNova.trim();
+      }
       gravar('contas', c, { nome: d.nome.trim(), valor, dia: Number(d.dia), area: d.area, repete: !!d.repete, inicio: d.inicio, fim: d.fim, desconto: Number(d.desconto) || 0, outra: d.quem === 'outra' });
     });
+  if (semPessoa) {
+    const f = $('#form'), nome = f.elements.pessoaNova.closest('label');
+    const mostrar = () => nome.hidden = f.elements.quem.value !== 'outra';
+    f.elements.quem.forEach(r => r.onchange = mostrar);
+    mostrar();
+  }
 }
 
 function formTrab(t) {
@@ -755,6 +767,10 @@ const acoes = {
       ajustar(meio, txt.startsWith('-') ? -v : v);
     });
   },
+  nomeMeu: () => abrir('Renomear', campo('meu', 'Nome da sua lista', db.config.meu || 'Do meu saldo', 'required maxlength="20"'), d => {
+    if (!d.meu.trim()) return 'Escreva um nome.';
+    db.config.meu = d.meu.trim();
+  }),
   nomePessoa: () => abrir('Renomear', campo('pessoa', 'Nome de quem divide contas com você', db.config.pessoa, 'required maxlength="20"'), d => {
     if (!d.pessoa.trim()) return 'Escreva um nome.';
     db.config.pessoa = d.pessoa.trim();
@@ -764,9 +780,8 @@ const acoes = {
     const dia = (nome, rotulo, v) => campo(nome, rotulo, v, 'type="number" min="1" max="28" required');
     abrir('Personalizar', campo('cartao1', 'Nome do seu cartão', c.cartao1, 'required maxlength="30"') +
       campo('cartao2', 'Segundo cartão (opcional)', c.cartao2, 'maxlength="30"') + dia('fecha', 'Dia em que a fatura fecha', c.fecha) + dia('vence', 'Dia em que a fatura vence', c.vence) +
-      campo('trabalho', 'Nome do seu trabalho (ex.: Estúdio, Loja)', c.trabalho, 'required maxlength="20"') +
-      campo('pessoa', 'Quem divide contas com você (opcional)', c.pessoa, 'maxlength="20"'), d => {
-      const novo = { cartao1: d.cartao1.trim(), cartao2: d.cartao2.trim(), pessoa: d.pessoa.trim(), trabalho: d.trabalho.trim(), fecha: Number(d.fecha), vence: Number(d.vence) };
+      campo('trabalho', 'Nome do seu trabalho (ex.: Estúdio, Loja)', c.trabalho, 'required maxlength="20"'), d => {
+      const novo = { ...c, cartao1: d.cartao1.trim(), cartao2: d.cartao2.trim(), trabalho: d.trabalho.trim(), fecha: Number(d.fecha), vence: Number(d.vence) };
       if (!novo.cartao1 || !novo.trabalho) return 'Preencha o nome do cartão e do trabalho.';
       if (novo.cartao1 === novo.cartao2) return 'Os dois cartões precisam de nomes diferentes.';
       const comprasNoSegundo = db.lanc.some(l => (l.meio === 'cartao' || l.tipo === 'fatura') && cartaoDe(l) === CARTOES[1]);

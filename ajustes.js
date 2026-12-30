@@ -283,7 +283,7 @@ const PASSOS = [
     para: 'Atalhos para lançar mais rápido e decidir melhor. Ficam na aba Ferramentas, no rodapé.',
     como: ['Toque em “Falar” e diga, por exemplo, “gastei 30 reais de gasolina”.', 'Confira a tela preenchida e toque em salvar.', 'Antes de uma compra, use “Posso comprar?”.'],
     resumo: 'Voz, comprovante, previsões e resumos.',
-    exemplo: ex(reg('🎤 Falar', 'abre o lançamento preenchido', ''), reg('🤔 Posso comprar?', 'como ficam os próximos meses', ''), reg('🐷 Guardado', 'não entra no Quanto sobra', '')),
+    exemplo: ex(reg('🎤 Falar', 'abre o lançamento preenchido', ''), reg('🤔 Posso comprar?', 'parcela, cartões e contas fixas', ''), reg('🐷 Guardado', 'não entra no Quanto sobra', '')),
     itens: [['som', 'Falar e Comprovante', 'A voz e o print do Pix preenchem o lançamento. Podem errar: confira.'],
       ['subir', 'Saque', 'Passa o dinheiro entre digital e físico sem contar como gasto.'],
       ['tema', 'Próximos meses', 'O que já está comprometido e o que termina em cada mês.'],

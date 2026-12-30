@@ -152,23 +152,15 @@ acoes.proximos = () => {
 
 /* ---------- posso comprar? ---------- */
 // Média dos últimos 3 meses fechados que tiveram movimento.
-function mediasRecentes() {
-  const meses = [1, 2, 3].map(n => doMes(maisMeses(mesHoje(), -n))).filter(l => l.length);
-  return {
-    quantos: meses.length,
-    entra: media(meses.map(l => soma(tipoDe(l, 'entrada')))),
-    diaADia: media(meses.map(l => soma(tipoDe(l, 'saida').filter(x => !x.contaId && meioDe(x) !== 'cartao' && meioDe(x) !== 'fora'))))
-  };
-}
+// Cada mês: a parcela nova, mais os cartões e as contas fixas. Sem saldo, previsão de ganho ou conta avulsa.
 function simular(parcela, vezes, noCartao) {
-  const h = mediasRecentes(), primeiro = noCartao ? faturaDe(hoje()) : mesHoje();
-  let acumulado = saldoDe('digital') + saldoDe('fisico') - db.metas.reduce((t, m) => t + m.guardado, 0);
+  const primeiro = noCartao ? faturaDe(hoje()) : mesHoje();
   return Array.from({ length: Math.min(12, Math.max(vezes + (noCartao ? 1 : 0), 3)) }, (_, i) => {
     const m = maisMeses(mesHoje(), i), n = (Number(m.slice(0, 4)) - Number(primeiro.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(primeiro.slice(5));
     const nova = n >= 0 && n < vezes ? parcela : 0;
-    // No mês atual o que entra e já saiu está dentro do saldo: só falta o que ainda vai ser pago.
-    acumulado += (i ? h.entra - h.diaADia : 0) - contasAPagar(m) - cartoesAPagar(m) - nova;
-    return { m, parcela: nova, sobra: acumulado };
+    const fixas = contasDoMes(m).filter(c => c.repete && !c.pago && !c.outra).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0);
+    const cartoes = cartoesAPagar(m);
+    return { m, fixas, cartoes, parcela: nova, total: nova + cartoes + fixas };
   });
 }
 acoes.posso = () => {
@@ -177,16 +169,16 @@ acoes.posso = () => {
     '<label class="marca"><input type="checkbox" name="cartao" checked> No cartão</label><div id="simulacao"></div>');
   const f = $('#form');
   f.oninput = () => {
-    const valor = centavos(f.elements.valor.value), vezes = Math.min(48, Math.max(1, Math.round(Number(f.elements.vezes.value)) || 1)), h = mediasRecentes();
+    const valor = centavos(f.elements.valor.value), vezes = Math.min(48, Math.max(1, Math.round(Number(f.elements.vezes.value)) || 1));
     const informada = centavos(f.elements.parcela.value), parcela = informada > 0 ? informada : Math.round(valor / vezes);
     if (!(parcela > 0)) return void ($('#simulacao').innerHTML = '');
     if (vezes > 1 && valor > 0 && informada >= valor) return void ($('#simulacao').innerHTML = `<div class="aviso ruim"><b>A parcela está maior que o preço. Escreva o valor de UMA parcela, ou deixe o campo vazio.</b></div>`);
     const total = informada > 0 ? informada * vezes : valor, juros = valor > 0 ? total - valor : 0;
-    const meses = simular(parcela, vezes, f.elements.cartao.checked), pior = Math.min(...meses.map(x => x.sobra));
-    $('#simulacao').innerHTML = `${linhaInfo(`${vezes}x de ${brl(parcela)}`, brl(total), juros > 0 ? `${brl(juros)} de juros (${Math.round(juros / valor * 100)}% a mais)` : 'total da compra', juros > 0 ? 'neg' : '')}<div class="aviso ${pior < 0 ? 'ruim' : ''}"><b>${pior < 0 ? 'Aperta: em algum mês falta ' + brl(-pior) : 'Cabe: o menor saldo previsto é ' + brl(pior)}</b></div>
-      <p class="fraco"><b>Quanto sobraria no fim de cada mês</b> (soma o que entra mês a mês):</p>
-      ${meses.map(x => linhaInfo(nomeCurto(x.m), (x.sobra < 0 ? 'falta ' : 'sobra ') + brl(Math.abs(x.sobra)), x.parcela ? 'parcela ' + brl(x.parcela) : 'sem parcela', x.sobra < 0 ? 'neg' : 'pos')).join('')}
-      ${vezes > 12 ? '<p class="fraco">A tabela mostra os primeiros 12 meses.</p>' : ''}<p class="fraco">${h.quantos ? `Estimativa com a média de ${h.quantos} mês(es): entra ${brl(h.entra)} e vai ${brl(h.diaADia)} no dia a dia.` : 'Ainda não há meses anteriores: não estou contando o que vai entrar nem os gastos do dia a dia.'}</p>`;
+    const meses = simular(parcela, vezes, f.elements.cartao.checked);
+    $('#simulacao').innerHTML = `${linhaInfo(`${vezes}x de ${brl(parcela)}`, brl(total), juros > 0 ? `${brl(juros)} de juros (${Math.round(juros / valor * 100)}% a mais)` : 'total da compra', juros > 0 ? 'neg' : '')}
+      <p class="fraco"><b>Parcela + cartões + contas fixas de cada mês:</b></p>
+      ${meses.map(x => linhaInfo(nomeCurto(x.m), brl(x.total), `parcela ${brl(x.parcela)} + cartões ${brl(x.cartoes)} + fixas ${brl(x.fixas)}`)).join('')}
+      ${vezes > 12 ? '<p class="fraco">A tabela mostra os primeiros 12 meses.</p>' : ''}<p class="fraco">Entra só o que ainda não foi pago. Contas avulsas, que não repetem, ficam de fora.</p>`;
   };
 };
 

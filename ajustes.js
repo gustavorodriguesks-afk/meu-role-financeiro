@@ -277,7 +277,7 @@ const PASSOS = [
       ['subir', 'Entradas e saídas', 'O que entrou e o que saiu de verdade no mês, comparado com o anterior.'],
       ['tema', 'Resultado do mês', 'Entradas menos saídas. Se o mês anterior foi finalizado, mostra também o que sobrou dele.'],
       ['foto', 'Últimos 6 meses', 'Compara entradas e saídas, destaca o mês da tela e mostra a média do que sobra. O k significa mil reais.'],
-      ['cores', 'Gastos por categoria', 'Gráfico de rosca, valor e porcentagem de cada uma, com as compras no cartão pelo dia da compra. Parcelas de financiamento ficam de fora.']],
+      ['cores', 'Gastos por categoria', 'Gráfico de rosca, valor e porcentagem de cada uma, com as compras no cartão pelo dia da compra. Toque numa categoria para ver os gastos dela. Parcelas de financiamento ficam de fora.']],
     dica: 'A conta do mês, os avisos e o A receber aparecem no mês atual.' },
   { titulo: 'Ferramentas', icone: '🧰', area: 'Aba Ferramentas',
     para: 'Atalhos para lançar mais rápido e decidir melhor. Ficam na aba Ferramentas, no rodapé.',

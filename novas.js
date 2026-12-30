@@ -259,6 +259,13 @@ acoes.finalizarMes = () => {
   if (db.fechados[m]) resumoDoMes(m);
 };
 
+/* ---------- os gastos de uma categoria ---------- */
+acoes.verCategoria = cat => {
+  // Mesma regra do gráfico: parcela de financiamento fica de fora.
+  const l = tipoDe(doMes(mes), 'saida').filter(x => x.cat === cat && !(x.contaId && achar('contas', x.contaId)?.fim)).sort((a, b) => b.data.localeCompare(a.data));
+  janela(esc(cat), l.map(x => linhaInfo(esc(x.desc || x.cat), brl(x.valor), dataBR(x.data) + (x.parcelas ? ` · ${x.parcela}/${x.parcelas}` : ''))).join('') + linhaInfo('<b>Total</b>', brl(soma(l))));
+};
+
 /* ---------- lucro do trabalho ---------- */
 function lucroTrabalho(m) {
   const l = doMes(m).filter(x => x.area === 'estudio' && x.data <= hoje());

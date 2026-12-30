@@ -202,7 +202,7 @@ const num = c => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
 const itensAbertos = new Set();
 // Compra lançada pela nota: a setinha mostra o que veio nela.
 const seta = l => l.itens?.length ? `<button type="button" class="seta" data-a="verItens" data-id="${esc(l.id)}" aria-label="Ver itens da nota">${itensAbertos.has(l.id) ? '▾' : '▸'}</button> ` : '';
-const linhasItens = l => itensAbertos.has(l.id) ? (l.itens || []).map(i => `<tr class="do-item"><td></td><td class="item">${esc(i.nome)}</td>${aba === 'lanc' ? '' : '<td></td>'}<td class="n">${i.valor ? num(i.valor) : ''}</td>${aba === 'lanc' ? '' : '<td></td>'}</tr>`).join('') : '';
+const linhasItens = l => itensAbertos.has(l.id) ? (l.itens || []).map(i => `<tr class="do-item"><td></td><td class="item">${esc(i.nome)}</td>${aba === 'lanc' ? '' : '<td></td>'}<td class="n">${i.valor ? brl(i.valor) : ''}</td>${aba === 'lanc' ? '' : '<td></td>'}</tr>`).join('') : '';
 function planilha(lista, total = saidas(lista)) {
   // Só no Extrato: lixeira em cada linha, para apagar sem abrir o lançamento.
   const lixo = aba === 'lanc';
@@ -214,12 +214,12 @@ function planilha(lista, total = saidas(lista)) {
       <td>${dataBR(l.data).slice(0, 5)}</td>
       <td class="item">${seta(l)}${esc(l.desc || l.cat)}<small>${l.area ? AREAS[l.area] + ' · ' : ''}${meio}</small></td>
       ${lixo ? '' : `<td>${l.parcelas ? l.parcela + '/' + l.parcelas : l.fixoId ? 'Fixo' : ''}</td>`}
-      <td class="n ${ent ? 'pos' : ''}">${ent ? '+' : ''}${num(l.valor)}</td>
-      ${lixo ? '' : `<td class="n">${l.parcelas ? num(soma(grupo) + l.antes) : ''}</td>`}${lixo ? `<td class="lixo"><button data-a="apagarLanc" data-id="${esc(l.id)}" title="Apagar" aria-label="Apagar">🗑️</button></td>` : ''}</tr>` + (lixo ? linhasItens(l).replaceAll('</tr>', '<td></td></tr>') : linhasItens(l));
+      <td class="n ${ent ? 'pos' : ''}">${ent ? '+' : ''}${brl(l.valor)}</td>
+      ${lixo ? '' : `<td class="n">${l.parcelas ? brl(soma(grupo) + l.antes) : ''}</td>`}${lixo ? `<td class="lixo"><button data-a="apagarLanc" data-id="${esc(l.id)}" title="Apagar" aria-label="Apagar">🗑️</button></td>` : ''}</tr>` + (lixo ? linhasItens(l).replaceAll('</tr>', '<td></td></tr>') : linhasItens(l));
   }).join('');
   return `<table class="planilha"><thead><tr><th>Data</th><th>Gasto</th>${lixo ? '' : '<th>Parc.</th>'}<th class="n">Valor</th>${lixo ? '<th></th>' : '<th class="n">Total</th>'}</tr></thead>
-    <tbody>${linhas}</tbody><tfoot><tr><td colspan="${lixo ? 2 : 3}">Soma dos gastos</td><td class="n">${num(total)}</td><td></td></tr></tfoot></table>
-    <small>Valores em R$. Toque numa linha para editar ou apagar.</small>`;
+    <tbody>${linhas}</tbody><tfoot><tr><td colspan="${lixo ? 2 : 3}">Soma dos gastos</td><td class="n">${brl(total)}</td><td></td></tr></tfoot></table>
+    <small>Toque numa linha para editar ou apagar.</small>`;
 }
 
 const mesesEntre = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
@@ -232,8 +232,8 @@ function colunaCartao(nome, m) {
   const pagar = c.length ? `<div class="pagar"><button class="${aberta ? '' : 'paga'}" data-a="pagarFatura" data-v="${esc(nome)}">${aberta ? 'Fatura paga' : '✓ Fatura paga'}</button></div>` : '';
   const linhas = c.map(l => {
     const total = l.parcelas ? soma(db.lanc.filter(x => x.grupo === l.grupo)) + l.antes : 0;
-    const extra = l.parcelas ? `${l.parcela}/${l.parcelas} · total ${num(total)}` : l.fixoId ? 'Fixo' : '';
-    return `<tr data-a="editarLanc" data-id="${esc(l.id)}"><td class="item"><small>${dataBR(l.data).slice(0, 5)}</small>${esc(l.desc || l.cat)}${extra ? `<small>${extra}</small>` : ''}</td><td class="n">${num(l.valor)}</td></tr>`;
+    const extra = l.parcelas ? `${l.parcela}/${l.parcelas} · total ${brl(total)}` : l.fixoId ? 'Fixo' : '';
+    return `<tr data-a="editarLanc" data-id="${esc(l.id)}"><td class="item"><small>${dataBR(l.data).slice(0, 5)}</small>${esc(l.desc || l.cat)}${extra ? `<small>${extra}</small>` : ''}</td><td class="n">${brl(l.valor)}</td></tr>`;
   }).join('');
   return `<div><h2>${nome}<br>${brl(soma(c))}</h2>${pagar}${c.length ? planilha(c, soma(c)) : nada('Nenhum gasto.')}</div>`;
 }
@@ -429,7 +429,7 @@ const telas = {
     ${numeros}
     ${grafico}
     <h2>Gastos por categoria</h2>${ordem.length ? `<div class="card">${rosca(ordem, totalCats)}${ordem.map(([c, v], i) =>
-      `<div class="categoria"><div class="linha"><span><i class="ponto" style="background:${COR_CAT[i % COR_CAT.length]}"></i>${esc(c)}</span><span class="valor">${brl(v)} <small>${Math.round(v / totalCats * 100)}%</small></span></div>${barra(v, totalCats).replace('style="', `style="background:${COR_CAT[i % COR_CAT.length]};`)}</div>`).join('')}
+      `<div class="categoria" data-a="verCategoria" data-v="${esc(c)}" role="button" tabindex="0"><div class="linha"><span><i class="ponto" style="background:${COR_CAT[i % COR_CAT.length]}"></i>${esc(c)}</span><span class="valor">${brl(v)} <small>${Math.round(v / totalCats * 100)}%</small></span></div>${barra(v, totalCats).replace('style="', `style="background:${COR_CAT[i % COR_CAT.length]};`)}</div>`).join('')}
       <div class="linha total-cats"><span>Total</span><b class="valor">${brl(totalCats)}</b></div></div>` : nada('Nenhum gasto neste mês.')}`;
   },
   lanc() {
@@ -548,6 +548,9 @@ function tocar(nome) {
     }).catch(() => delete sons[nome]);
   } catch { /* sem som, o app segue igual */ }
 }
+// Som da capa, ao abrir. Usa Audio solto: se o celular não deixar tocar sozinho, fica quieto em vez de soar no primeiro toque.
+if (localStorage.getItem('meucaixa.som') !== 'nao') new Audio('som-abertura.mp3').play().catch(() => {});
+
 const contarLancamentos = () => [tipoDe(db.lanc, 'entrada').length, db.lanc.filter(l => l.tipo !== 'entrada').length];
 
 // Clique gostoso ("pop", gravado em som-clique.mp3) em qualquer botão: visto, editar, finalizar, abas...
@@ -563,7 +566,7 @@ function abrir(titulo, html, aoSalvar) {
     e.preventDefault();
     const [entrou, saiu] = contarLancamentos();
     const erro = aoSalvar(Object.fromEntries(new FormData(f)));
-    if (!erro) { const [e2, s2] = contarLancamentos(); if (e2 > entrou) tocar('entrada'); else if (s2 > saiu) tocar('saida'); }
+    if (!erro) { const [e2, s2] = contarLancamentos(); if (e2 > entrou) tocar('entrada'); else if (s2 > saiu) tocar(db.lanc.at(-1).contaId ? 'pagamento' : 'saida'); }
     if (erro) { f.querySelector('.erro').textContent = erro; return; }
     $('#modal').close();
     salvar();
@@ -813,6 +816,7 @@ const acoes = {
     db.fechados[mes] = { digital, fisico, entradas: soma(tipoDe(doPeriodo, 'entrada')), saidas: saidas(doPeriodo), data: hoje() };
     mes = proximoMes(mes);
     salvar();
+    tocar('fechamento');
   },
   reabrirMes: () => {
     if (!confirm('Reabrir ' + nomeMes(mes) + '?')) return;
@@ -826,7 +830,7 @@ const acoes = {
   // Um toque marca a fatura do cartão como paga; outro desfaz. Os dois cartões saem do seu dinheiro digital.
   pagarFatura: nome => {
     const falta = faturaAberta(mesFatura, nome);
-    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: hoje() }), tocar('saida');
+    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: hoje() }), tocar('pagamento');
     else return comDesfazer('Fatura desmarcada', () => db.lanc = db.lanc.filter(l => !(l.tipo === 'fatura' && l.faturaMes === mesFatura && cartaoDe(l) === nome)));
     salvar();
   },

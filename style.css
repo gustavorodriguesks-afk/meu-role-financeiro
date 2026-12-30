@@ -400,3 +400,4 @@ html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
 #abertura small{font-size:15px;letter-spacing:.22em;text-transform:uppercase;animation:entrarCapa .6s ease .35s both}
 @keyframes entrarCapa{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes sumirCapa{to{opacity:0;visibility:hidden}}
+.categoria[data-a]{cursor:pointer}

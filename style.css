@@ -384,3 +384,8 @@ nav button{min-width:0;padding-left:0;padding-right:0;letter-spacing:-.2px}
 #tour .guia{width:100%;margin-bottom:8px}
 @keyframes pulsa{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--cor) 25%,transparent)}}
 @media(prefers-reduced-motion:reduce){#tour *{transition:none!important;animation:none!important}}
+/* Letra grande: aumenta o conteúdo e as janelas, sem mexer na barra de baixo. */
+html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
+.lembra-backup small{display:block}.botoes-mini{display:flex;gap:8px;flex:none}
+#cadeado{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px;text-align:center;background:linear-gradient(165deg,var(--topo,#0f4a3c),var(--bg) 60%,var(--fundo,#06150f));color:var(--txt)}
+#cadeado input{width:180px;background:var(--card);color:var(--txt);border:1px solid var(--cor);border-radius:14px;padding-top:10px;padding-bottom:10px;text-align:center;font-size:28px;letter-spacing:.6em;padding-left:.6em}

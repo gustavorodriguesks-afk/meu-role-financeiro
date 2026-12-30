@@ -74,6 +74,7 @@ const TRACOS = {
 const desenho = nome => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACOS[nome]}</svg>`;
 const linha = (icone, titulo, acao, { sub = '', fim = '›', v = '', cls = '' } = {}) =>
   `<button type="button" class="item-aj ${cls}" data-a="${acao}" data-v="${esc(v)}">${desenho(icone)}<span>${titulo}${sub ? `<small>${esc(sub)}</small>` : ''}</span><em>${fim}</em></button>`;
+const chave = on => `<b class="chave ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}"></b>`;
 const grupo = (titulo, itens) => `<h2>${titulo}</h2><div class="grupo">${itens}</div>`;
 let pagina = '', alvo = 'cor';
 
@@ -116,7 +117,11 @@ telas.ajustes = () => {
     grupo('Preferências',
       linha('som', 'Sons', 'som', { fim: `<b class="chave ${som ? 'on' : ''}" role="switch" aria-checked="${som}"></b>` }) +
       linha('categoria', 'Categorias', 'pagina', { v: 'categorias' }) +
-      linha('personalizar', 'Cartões e trabalho', 'personalizar', { sub: 'Nomes e dias da fatura' })) +
+      linha('personalizar', 'Cartões e trabalho', 'personalizar', { sub: 'Nomes e dias da fatura' }) +
+      linha('conta', 'Como quer ser chamado', 'apelido', { fim: esc(localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') || '') + ' ›' }) +
+      linha('tema', 'Letra grande', 'letra', { fim: chave(localStorage.getItem('meucaixa.letra')) }) +
+      linha('tutorial', 'Avisar vencimento', 'diasAviso', { fim: diasAviso() + (diasAviso() > 1 ? ' dias antes ›' : ' dia antes ›') }) +
+      linha('conta', 'Bloquear o app', 'bloqueio', { sub: 'Senha ou digital, só neste aparelho', fim: chave(localStorage.getItem('meucaixa.senha')) })) +
     grupo('Conta e dados',
       (temSync ? (usuario
         ? linha('conta', 'Sair da conta', 'sair', { sub: usuario.email + ' · ' + situacao, fim: '' })
@@ -126,10 +131,102 @@ telas.ajustes = () => {
     grupo('Ajuda',
       linha('tutorial', 'Ver o tutorial', 'tutorial') +
       linha('tutorial', 'Guia completo', 'guia') +
+      linha('subir', 'Indicar o app', 'indicar', { sub: 'Mande o link pelo WhatsApp' }) +
       linha('email', 'Falar com o suporte', 'suporte', { sub: SUPORTE }) +
       linha('copiar', 'Copiar o e-mail do suporte', 'copiarSuporte', { fim: '' })) +
     `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div>`;
 };
+
+/* ---------- preferências deste aparelho ---------- */
+const ler = k => localStorage.getItem('meucaixa.' + k);
+const guardar = (k, v) => v ? localStorage.setItem('meucaixa.' + k, v) : localStorage.removeItem('meucaixa.' + k);
+const INDICACAO = 'Uso o Meu Rolê Financeiro para ver quanto sobra no mês antes de gastar. Dá uma olhada: https://meurolefinanceiro.web.app';
+const letra = () => document.documentElement.classList.toggle('letra-grande', ler('letra') === 'grande');
+letra();
+// Lembrete de cópia: conta 30 dias desde o último backup, ou desde que o lembrete chegou ao aparelho.
+if (!ler('backup')) guardar('backup', String(Date.now()));
+const inicioSemLembrete = telas.inicio;
+telas.inicio = () => (temDados() && Date.now() - Number(ler('backup')) > 30 * 864e5
+  ? `<div class="card linha lembra-backup"><div><b>💾 Guarde uma cópia</b><small>Faz mais de um mês sem backup.</small></div><div class="botoes-mini">${botao('backupDepois', '', 'Depois')}${botao('exportar', '', 'Baixar', 'ok')}</div></div>` : '') + inicioSemLembrete();
+const exportarSemData = acoes.exportar;
+acoes.exportar = () => { exportarSemData(); guardar('backup', String(Date.now())); desenhar(); };
+
+/* ---------- bloqueio por senha ou digital ---------- */
+const aleatorio = n => crypto.getRandomValues(new Uint8Array(n));
+const emTexto = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const resumoSenha = async (senha, sal) => emTexto(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sal + senha)));
+const temDigital = async () => !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+async function cadastrarDigital() {
+  try {
+    const c = await navigator.credentials.create({ publicKey: {
+      challenge: aleatorio(32), rp: { name: 'Meu Rolê Financeiro' }, user: { id: aleatorio(16), name: 'meu-role', displayName: 'Meu Rolê' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000 } });
+    guardar('digital', emTexto(c.rawId));
+  } catch { guardar('digital', ''); } // recusou: fica só a senha
+}
+const abrirCadeado = () => $('#cadeado')?.remove();
+async function usarDigital() {
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: aleatorio(32), userVerification: 'required', timeout: 60000,
+      allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob(ler('digital')), c => c.charCodeAt(0)) }] } });
+    abrirCadeado();
+  } catch { /* cancelou: segue pela senha */ }
+}
+function trancar() {
+  if (!ler('senha') || $('#cadeado')) return;
+  if ($('#modal').open) $('#modal').close();
+  const tela = Object.assign(document.createElement('div'), { id: 'cadeado' });
+  tela.innerHTML = `<div class="marca-app"><h1>Meu Rolê Financeiro</h1></div><p>Digite sua senha de 4 números</p>
+    <input id="senha" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Senha">
+    <p class="erro"></p>${ler('digital') ? '<button class="ok" data-a="digital">👆 Usar digital</button>' : ''}<button data-a="esqueci">Esqueci a senha</button>`;
+  document.body.append(tela);
+  tela.querySelector('input').oninput = async e => {
+    if (e.target.value.length < 4) return;
+    const [sal, certo] = ler('senha').split(':');
+    if (await resumoSenha(e.target.value, sal) === certo) return abrirCadeado();
+    e.target.value = '';
+    tela.querySelector('.erro').textContent = 'Senha errada.';
+  };
+  if (ler('digital')) usarDigital();
+}
+let saiuEm = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saiuEm = Date.now();
+  else if (saiuEm && Date.now() - saiuEm > 60000) trancar();
+});
+trancar();
+
+Object.assign(acoes, {
+  letra: () => { guardar('letra', ler('letra') ? '' : 'grande'); letra(); desenhar(); },
+  apelido: () => abrir('Como quer ser chamado', campo('nome', 'Nome ou apelido', ler('apelido') || ler('nome') || '', 'maxlength="20"'), d => { guardar('apelido', d.nome.trim()); }),
+  diasAviso: () => { guardar('aviso', String({ 1: 3, 3: 5, 5: 7, 7: 1 }[diasAviso()])); desenhar(); },
+  bloqueio: () => {
+    if (ler('senha')) { guardar('senha', ''); guardar('digital', ''); return desenhar(); }
+    const numeros = (nome, rotulo) => campo(nome, rotulo, '', 'type="password" inputmode="numeric" maxlength="4" autocomplete="off" required');
+    abrir('Bloquear o app', numeros('a', 'Crie uma senha de 4 números') + numeros('b', 'Repita a senha'), d => {
+      if (!/^\d{4}$/.test(d.a)) return 'A senha precisa ter 4 números.';
+      if (d.a !== d.b) return 'As duas senhas não são iguais.';
+      const sal = emTexto(aleatorio(12));
+      resumoSenha(d.a, sal).then(async r => {
+        guardar('senha', sal + ':' + r);
+        if (await temDigital()) await cadastrarDigital();
+        desenhar();
+      });
+    });
+  },
+  digital: () => usarDigital(),
+  esqueci: () => {
+    if (!confirm('Para tirar o bloqueio, você vai sair da conta e entrar de novo com o Google. Continuar?')) return;
+    guardar('senha', ''); guardar('digital', '');
+    localStorage.removeItem('meucaixa.acesso');
+    abrirCadeado();
+    acoes.sair?.();
+    location.reload();
+  },
+  backupDepois: () => { guardar('backup', String(Date.now() - 23 * 864e5)); desenhar(); },
+  indicar: () => window.open('https://wa.me/?text=' + encodeURIComponent(INDICACAO), '_blank'),
+});
 
 /* ---------- tutorial do primeiro acesso ---------- */
 const VISTO = 'meucaixa.tutorial';
@@ -229,7 +326,7 @@ const PASSOS = [
       ['subir', 'Organizar', 'Segure um card e arraste para mudar a ordem.'],
       ['tutorial', 'Lembrete e calendário', 'Marque o lembrete na conta para ir à sua Agenda do Google. O calendário fica no fim da tela.'],
       ['email', 'Conta dividida', 'Mande o acerto do mês pelo WhatsApp.'],
-      ['tema', 'Cores dos cards', 'Vermelho: atrasada. Dourado: vence em até 3 dias. Verde: paga. O topo mostra total, pago e o que falta.']],
+      ['tema', 'Cores dos cards', 'Vermelho: atrasada. Dourado: perto de vencer (você escolhe os dias em Ajustes). Verde: paga. O topo mostra total, pago e o que falta.']],
     dica: 'Divide contas com alguém? Ao criar a conta, toque em "＋ Conta dividida" e escreva o nome. Para trocar o nome depois, toque no lápis.' },
   { titulo: 'Clientes', icone: "🤝", area: "Trabalho",
     para: "Mostra quem já deu sinal, quem falta pagar e quando é cada atendimento.",
@@ -248,6 +345,9 @@ const PASSOS = [
     itens: [['cores', 'Aparência', 'Temas, cores à escolha e foto de fundo.'],
       ['categoria', 'Categorias', 'Crie as suas.'],
       ['som', 'Sons', 'Ligue ou desligue.'],
+      ['conta', 'Bloquear o app', 'Senha de 4 números ou digital, neste aparelho.'],
+      ['tema', 'Letra, nome e aviso', 'Letra grande, como quer ser chamado e quantos dias antes avisar.'],
+      ['subir', 'Indicar o app', 'Mande o link para um amigo pelo WhatsApp.'],
       ['baixar', 'Backup', 'Baixe uma cópia e restaure quando quiser.'],
       ['email', 'Suporte', 'Fale com a gente por e-mail.']],
     dica: 'Reveja o tour em Ajustes → Ver o tutorial, e este texto em Guia completo.' },
@@ -308,6 +408,7 @@ const TOUR = [
   ['ferramentas', '#tela .ferramentas >> 1', '🤔', 'Decidir melhor', 'Posso comprar? Próximos meses e o dinheiro guardado.'],
   ['ferramentas', '#tela .ferramentas >> 2', '🔎', 'Acompanhar', 'Assinaturas, busca em todos os meses e o resumo do mês.'],
   ['ajustes', '#tela .grupo', '🎨', 'Do seu jeito', 'Tema, cores e foto de fundo.'],
+  ['ajustes', '#tela .grupo >> 1', '🔒', 'Do seu jeito de usar', 'Bloqueio por senha ou digital, letra grande, seu nome e quando avisar o vencimento.'],
   ['ajustes', '#tela .grupo >> 2', '💾', 'Guarde uma cópia', 'Baixe um backup de vez em quando.'],
   ['ajustes', '#tela .instalar', '📲', 'Instale no celular', 'No Chrome, toque em “Instalar” (ou ⋮ e “Instalar app”). No iPhone, Compartilhar e “Adicionar à Tela de Início”.'],
   ['inicio', '', '🚀', 'Agora é com você', '1. Em Ajustes, nome dos cartões e dias da fatura.<br>2. No Início, seu saldo.<br>3. Em Contas, o que vence todo mês.<br>4. Anote cada gasto na hora.'],

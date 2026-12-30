@@ -252,6 +252,8 @@ const ICONES_CONTA = [
 ];
 const emojiConta = nome => { const n = semAcento(nome); return ICONES_CONTA.find(([r]) => r.test(n))?.[1] || '📄'; };
 // O ícone escolhido na conta vale mais que o do nome.
+const diasAviso = () => Number(localStorage.getItem('meucaixa.aviso')) || 3;
+const escalaLetra = () => document.documentElement.classList.contains('letra-grande') ? 1.15 : 1;
 const iconeDe = c => c.icone || emojiConta(c.nome);
 const escolhaIcone = atual => `<fieldset class="icones-conta"><legend>Ícone</legend>${['', ...new Set([...ICONES_CONTA.map(x => x[1]), '📄'])]
   .map(i => `<label><input type="radio" name="icone" value="${i}" ${i === (atual || '') ? 'checked' : ''}><span>${i || 'Auto'}</span></label>`).join('')}</fieldset>`;
@@ -262,7 +264,7 @@ function itemConta(c) {
   const atrasada = !c.pago && c.venc < hoje();
   const falta = Math.round((new Date(c.venc + 'T12:00') - new Date(hoje() + 'T12:00')) / 864e5);
   const quando = c.pago ? 'Paga' : atrasada ? `Atrasada há ${-falta} ${falta === -1 ? 'dia' : 'dias'}` : falta === 0 ? 'Vence hoje' : falta === 1 ? 'Vence amanhã' : `Vence em ${falta} dias`;
-  return `<div class="card conta ${c.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= 3 ? 'st-perto' : ''}" data-conta="${esc(c.id)}" data-mes="${esc(c.mesRef || mesContas)}" data-pago="${esc(c.pago?.id || '')}"><div class="linha"><div><span class="emoji">${iconeDe(c)}</span> ${esc(c.nome)}
+  return `<div class="card conta ${c.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= diasAviso() ? 'st-perto' : ''}" data-conta="${esc(c.id)}" data-mes="${esc(c.mesRef || mesContas)}" data-pago="${esc(c.pago?.id || '')}"><div class="linha"><div><span class="emoji">${iconeDe(c)}</span> ${esc(c.nome)}
     <small class="${atrasada ? 'neg' : ''}">${quando} · ${dataBR(c.venc)} · ${AREAS[c.area] || ''}</small>${parcela}${aviso}</div>
     <b class="valor">${brl(c.pago ? c.pago.valor : valorConta(achar('contas', c.id), c.venc, hoje()))}</b></div>
     <div class="acoes icones">${c.pago
@@ -307,7 +309,7 @@ function faturasDoMes(m) {
 function itemFatura(f) {
   const falta = diasAte(f.venc), atrasada = !f.pago && falta < 0;
   const quando = f.pago ? 'Paga' : atrasada ? `Atrasada há ${-falta} ${falta === -1 ? 'dia' : 'dias'}` : falta === 0 ? 'Vence hoje' : falta === 1 ? 'Vence amanhã' : `Vence em ${falta} dias`;
-  return `<div class="card conta-fatura ${f.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= 3 ? 'st-perto' : ''}" data-a="verFatura" data-v="${f.fatura}"><div class="linha"><div><span class="emoji">💳</span> ${esc(f.nome)}
+  return `<div class="card conta-fatura ${f.pago ? 'st-paga' : atrasada ? 'st-atrasada' : falta <= diasAviso() ? 'st-perto' : ''}" data-a="verFatura" data-v="${f.fatura}"><div class="linha"><div><span class="emoji">💳</span> ${esc(f.nome)}
     <small class="${atrasada ? 'neg' : ''}">${quando} · ${dataBR(f.venc)} · fatura fechada</small></div>
     <b class="valor">${brl(f.valor)}</b></div>
     <div class="acoes icones"><button class="${f.pago ? 'paga' : ''}" data-a="pagarFaturaConta" data-v="${f.fatura}" data-id="${esc(f.cartao)}" title="${f.pago ? 'Paga (toque para desfazer)' : 'Marcar como paga'}" aria-label="${f.pago ? 'Desfazer pagamento' : 'Marcar como paga'}">✓</button></div></div>`;
@@ -408,7 +410,7 @@ const telas = {
         <div class="barras">${barraG(x.e, 'ent')}${barraG(x.s, 'sai')}</div><small>${curto(x.m)}</small><em class="pos">${abrev(x.e)}</em><em class="neg">${abrev(x.s)}</em></div>`).join('')}</div>
       <small class="graf-nota">k = mil reais</small></div>`;
     const totalCats = soma(gastos);
-    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
+    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
       <small>${previsao ? (resto < 0 ? 'Quanto falta' : 'Quanto sobra') + (futuro ? ' em ' + nomeSo : '') : 'Saldo no fim de ' + nomeSo}</small>
       <div class="grande ${(previsao ? resto : saldo) < 0 ? 'neg' : ''}">${saldoBR(previsao ? Math.abs(resto) : saldo)}</div>${moedas(saldo)}
       ${previsao ? `<small class="saldo-topo">${futuro ? 'Saldo previsto' : 'Meu saldo'} <b>${saldoBR(saldo)}</b></small>` : ''}
@@ -984,7 +986,7 @@ const idDoCard = card => card.dataset.conta;
 let arrastou = 0;
 function moverCard() {
   const { card, y, inicioY, inicioTopo } = arraste;
-  const puxado = () => y + scrollY - inicioY - (card.offsetTop - inicioTopo);
+  const puxado = () => (y + scrollY - inicioY) / escalaLetra() - (card.offsetTop - inicioTopo);
   const centro = () => card.offsetTop + puxado() + card.offsetHeight / 2;
   let v;
   // Quem sai do lugar é o vizinho, para o card preso ao dedo nunca sair da tela.

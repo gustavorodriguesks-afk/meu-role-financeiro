@@ -409,8 +409,8 @@ const telas = {
     const atrasadas = meu.filter(x => !x.pago && x.venc < hoje()).length;
     const painel = !meu.length ? '' : resumo([['Total', brl(tudo)], ['Pago', brl(ja), 'pos'], ['Falta', brl(tudo - ja), tudo > ja ? 'neg' : '']]) +
       `<div class="andamento"><div class="medidor"><i style="width:${tudo ? ja / tudo * 100 : 0}%"></i></div><small>${pagas.length} de ${meu.length} ${meu.length === 1 ? 'conta paga' : 'contas pagas'}${atrasadas ? ` · <span class="neg">${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}</span>` : ''}</small></div>`;
-    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<details class="dela" ${minhaAberta ? 'open' : ''} ontoggle="minhaAberta = this.open"><summary>${botao('nomeMeu', '', '✏️', 'lapis-nome')}${esc(db.config.meu || 'Do meu saldo')} · ${total(meu)}</summary>${itens(meu)}</details>
-      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${botao('nomePessoa', '', '✏️', 'lapis-nome')}${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
+    return `<div class="linha"><h2>Contas do mês</h2>${botao('novaConta', '', '+ Conta')}</div>${painel}${todas.length > 1 ? '<small>Segure um card e arraste para mudar a ordem.</small>' : ''}<details class="dela" ${minhaAberta ? 'open' : ''} ontoggle="minhaAberta = this.open"><summary>${botao('nomeMeu', '', '✎', 'lapis-nome')}${esc(db.config.meu || 'Do meu saldo')} · ${total(meu)}</summary>${itens(meu)}</details>
+      ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${botao('nomePessoa', '', '✎', 'lapis-nome')}${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
     const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));

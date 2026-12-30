@@ -103,19 +103,17 @@ function lerPix(texto) {
   return { tipo: recebeu ? 'entrada' : 'saida', valor: v ? centavos(v[1]) : 0, data, desc: nome, cat: recebeu ? 'Outros' : categoriaDe(nome) };
 }
 acoes.pix = () => {
-  const campoFoto = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
-  campoFoto.onchange = async () => {
-    if (!campoFoto.files[0]) return;
-    janela('Lendo o comprovante…', '<p>Pode levar até um minuto. Na primeira vez precisa de internet.</p>');
+  const ler = async arquivo => {
+    janela('Lendo o comprovante…', '<p>Pode levar até um minuto. Na primeira vez o app baixa o leitor (cerca de 40 MB): prefira o Wi-Fi.</p>');
     let texto = '';
-    try { texto = (await lerFoto(campoFoto.files[0]))[0]; } catch { }
+    try { texto = (await lerFoto(arquivo))[0]; } catch { }
     if (!$('#modal').open) return;
     $('#modal').close();
     const lido = lerPix(texto);
     preencher(lido);
     $('#form .erro').textContent = lido.valor ? 'Confira antes de salvar: a leitura pode errar.' : 'Não consegui ler o valor. Preencha à mão.';
   };
-  campoFoto.click();
+  pedirFoto('🧾 Comprovante do Pix', '<p>Tire uma foto ou escolha o print na galeria.</p>', ler);
 };
 
 /* ---------- saque e depósito ---------- */
@@ -174,7 +172,7 @@ function simular(parcela, vezes, noCartao) {
   });
 }
 acoes.posso = () => {
-  janela('🤔 Posso comprar?', dinheiro('valor', 'Preço à vista') + campo('vezes', 'Em quantas vezes', 1, 'type="number" min="1" max="48"') +
+  janela('🤔 Posso comprar?', dinheiro('valor', 'Preço à vista') + campo('vezes', 'Em quantas vezes', '', 'type="number" min="1" max="48" placeholder="1"') +
     campo('parcela', 'Valor de cada parcela (se tiver juros)', '', 'inputmode="decimal" placeholder="deixe vazio se for sem juros"') +
     '<label class="marca"><input type="checkbox" name="cartao" checked> No cartão</label><div id="simulacao"></div>');
   const f = $('#form');
@@ -182,10 +180,12 @@ acoes.posso = () => {
     const valor = centavos(f.elements.valor.value), vezes = Math.min(48, Math.max(1, Math.round(Number(f.elements.vezes.value)) || 1)), h = mediasRecentes();
     const informada = centavos(f.elements.parcela.value), parcela = informada > 0 ? informada : Math.round(valor / vezes);
     if (!(parcela > 0)) return void ($('#simulacao').innerHTML = '');
+    if (vezes > 1 && valor > 0 && informada >= valor) return void ($('#simulacao').innerHTML = `<div class="aviso ruim"><b>A parcela está maior que o preço. Escreva o valor de UMA parcela, ou deixe o campo vazio.</b></div>`);
     const total = informada > 0 ? informada * vezes : valor, juros = valor > 0 ? total - valor : 0;
     const meses = simular(parcela, vezes, f.elements.cartao.checked), pior = Math.min(...meses.map(x => x.sobra));
     $('#simulacao').innerHTML = `${linhaInfo(`${vezes}x de ${brl(parcela)}`, brl(total), juros > 0 ? `${brl(juros)} de juros (${Math.round(juros / valor * 100)}% a mais)` : 'total da compra', juros > 0 ? 'neg' : '')}<div class="aviso ${pior < 0 ? 'ruim' : ''}"><b>${pior < 0 ? 'Aperta: em algum mês falta ' + brl(-pior) : 'Cabe: o menor saldo previsto é ' + brl(pior)}</b></div>
-      ${meses.map(x => linhaInfo(nomeCurto(x.m), brl(x.sobra), x.parcela ? 'parcela ' + brl(x.parcela) : 'sem parcela', x.sobra < 0 ? 'neg' : 'pos')).join('')}
+      <p class="fraco"><b>Quanto sobraria no fim de cada mês</b> (soma o que entra mês a mês):</p>
+      ${meses.map(x => linhaInfo(nomeCurto(x.m), (x.sobra < 0 ? 'falta ' : 'sobra ') + brl(Math.abs(x.sobra)), x.parcela ? 'parcela ' + brl(x.parcela) : 'sem parcela', x.sobra < 0 ? 'neg' : 'pos')).join('')}
       ${vezes > 12 ? '<p class="fraco">A tabela mostra os primeiros 12 meses.</p>' : ''}<p class="fraco">${h.quantos ? `Estimativa com a média de ${h.quantos} mês(es): entra ${brl(h.entra)} e vai ${brl(h.diaADia)} no dia a dia.` : 'Ainda não há meses anteriores: não estou contando o que vai entrar nem os gastos do dia a dia.'}</p>`;
   };
 };

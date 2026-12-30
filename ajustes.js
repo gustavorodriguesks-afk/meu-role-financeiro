@@ -25,29 +25,29 @@ function aplicarTema() {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(cores.cor.slice(i, i + 2), 16));
   raiz.style.setProperty('--sobre', r * 299 + g * 587 + b * 114 > 135000 ? '#1a1205' : '#ffffff');
   raiz.classList.toggle('claro', tema === 'claro');
-  const foto = localStorage.getItem(FOTO);
+  // Cada aba pode ter a sua foto; sem ela, vale a foto de todas. O Cartão segue o Extrato.
+  const foto = localStorage.getItem(FOTO + '.' + (aba === 'cartao' ? 'lanc' : aba)) || localStorage.getItem(FOTO);
   raiz.classList.toggle('com-foto', !!foto);
   if (foto) raiz.style.setProperty('--foto', `url("${foto}")`); else raiz.style.removeProperty('--foto');
   document.querySelector('meta[name="theme-color"]').content = cores.topo;
 }
 
 // A foto fica só neste aparelho e é reduzida para caber no armazenamento.
-function escolherFoto() {
-  const i = document.createElement('input');
-  i.type = 'file';
-  i.accept = 'image/*';
+function escolherFoto(chaveFoto) {
+  const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
   i.onchange = async () => {
     try {
       const img = await createImageBitmap(i.files[0]);
-      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const k = Math.min(1, 1080 / Math.max(img.width, img.height));
       const tela = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
       tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
-      localStorage.setItem(FOTO, tela.toDataURL('image/jpeg', .72));
-    } catch { return alert('Não consegui usar essa foto. Tente outra.'); }
+      localStorage.setItem(chaveFoto, tela.toDataURL('image/jpeg', .7));
+    } catch { return alert('Não consegui guardar essa foto. Tente outra ou remova alguma foto de fundo.'); }
     desenhar();
   };
   i.click();
 }
+const chavesFoto = () => [FOTO, ...Object.keys(ABAS).map(k => FOTO + '.' + k)];
 
 const TIPOS = { saida: 'Saída', entrada: 'Entrada' };
 const minhasCategorias = () => Object.entries(db.categorias || {}).flatMap(([t, areas]) => Object.entries(areas).flatMap(([a, l]) => l.map(c => ({ t, a, c }))));
@@ -99,6 +99,10 @@ const PAGINAS = {
     <div class="paleta">${PALETA.map(c => `<button data-a="cor" data-v="${c}" class="${c === corAtual(alvo).toLowerCase() ? 'on' : ''}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div>
     <div class="grupo"><label class="item-aj">${desenho('cores')}<span>Outra cor<small>Escolha qualquer tom</small></span><input type="color" data-cor="${alvo}" value="${esc(corAtual(alvo))}"></label>
       ${linha('subir', 'Voltar às cores do tema', 'coresPadrao', { fim: '' })}</div>`,
+  fundo: () => voltar('Fundo das telas') + [['', 'Todas as abas'], ...Object.entries(ABAS).filter(([k]) => k !== 'cartao')].map(([k, nome]) => {
+    const chaveFoto = k ? FOTO + '.' + k : FOTO, tem = localStorage.getItem(chaveFoto);
+    return `<div class="grupo">${linha('foto', nome, 'porFoto', { v: chaveFoto, sub: tem ? 'Toque para trocar' : k ? 'Usa a de todas as abas' : 'Vale para as abas sem foto própria' })}${tem ? linha('lixo', 'Remover foto', 'tirarFoto', { v: chaveFoto, fim: '' }) : ''}</div>`;
+  }).join('') + '<p class="fraco">As fotos ficam só neste aparelho.</p>',
   categorias: () => voltar('Categorias') + `<div class="grupo">${minhasCategorias().map(({ t, a, c }) =>
       `<div class="item-aj">${desenho('categoria')}<span>${esc(c)}<small>${TIPOS[t]} · ${esc(AREAS[a])}</small></span><button type="button" class="apagar" data-a="tirarCategoria" data-v="${t}|${a}" data-id="${esc(c)}" aria-label="Apagar categoria">${desenho('lixo')}</button></div>`).join('')
       || '<p class="nenhuma">Você ainda não criou categorias. As do app continuam disponíveis.</p>'}</div>
@@ -107,13 +111,12 @@ const PAGINAS = {
 
 telas.ajustes = () => {
   if (PAGINAS[pagina]) return PAGINAS[pagina]();
-  const som = localStorage.getItem('meucaixa.som') !== 'nao', foto = localStorage.getItem(FOTO);
+  const som = localStorage.getItem('meucaixa.som') !== 'nao';
   const temSync = typeof usuario !== 'undefined';
   return grupo('Aparência',
       linha('tema', 'Tema', 'pagina', { v: 'tema', fim: TEMAS[temaAtual()].nome + ' ›' }) +
       linha('cores', 'Cores', 'pagina', { v: 'cores', fim: Object.keys(CORES).map(k => `<i style="background:${esc(corAtual(k))}"></i>`).join('') + ' ›' }) +
-      linha('foto', foto ? 'Trocar foto de fundo' : 'Foto de fundo', 'porFoto', { sub: 'Fica só neste aparelho' }) +
-      (foto ? linha('lixo', 'Remover foto', 'tirarFoto', { fim: '' }) : '')) +
+      linha('foto', 'Fundo das telas', 'pagina', { v: 'fundo', sub: 'Uma foto para todas ou uma por aba' })) +
     grupo('Preferências',
       linha('som', 'Sons', 'som', { fim: `<b class="chave ${som ? 'on' : ''}" role="switch" aria-checked="${som}"></b>` }) +
       linha('categoria', 'Categorias', 'pagina', { v: 'categorias' }) +
@@ -342,7 +345,7 @@ const PASSOS = [
     para: "Aqui você muda a aparência, organiza o app e protege seus dados.",
     como: ["Abra a aba Ajustes, no rodapé.", "Escolha um tema ou monte suas cores.", "Baixe um backup de vez em quando."], resumo: 'Deixe o app com a sua cara e cuide dos seus dados.',
     exemplo: `<div class="bolinhas" aria-hidden="true">${Object.values(TEMAS).map(t => `<i style="background:linear-gradient(135deg,${t.topo} 50%,${t.cor} 50%)"></i>`).join('')}</div>`,
-    itens: [['cores', 'Aparência', 'Temas, cores à escolha e foto de fundo.'],
+    itens: [['cores', 'Aparência', 'Temas, cores à escolha e foto de fundo, uma para todas as abas ou uma por aba.'],
       ['categoria', 'Categorias', 'Crie as suas.'],
       ['som', 'Sons', 'Ligue ou desligue.'],
       ['conta', 'Bloquear o app', 'Senha de 4 números ou digital, neste aparelho.'],
@@ -407,7 +410,7 @@ const TOUR = [
   ['ferramentas', '#tela .ferramentas >> 0', '🎤', 'Lançar mais rápido', 'Falar o gasto, ler comprovante do Pix ou um boleto, e registrar saque.'],
   ['ferramentas', '#tela .ferramentas >> 1', '🤔', 'Decidir melhor', 'Posso comprar? Próximos meses e o dinheiro guardado.'],
   ['ferramentas', '#tela .ferramentas >> 2', '🔎', 'Acompanhar', 'Assinaturas, busca em todos os meses e o resumo do mês.'],
-  ['ajustes', '#tela .grupo', '🎨', 'Do seu jeito', 'Tema, cores e foto de fundo.'],
+  ['ajustes', '#tela .grupo', '🎨', 'Do seu jeito', 'Tema, cores e fundo de cada aba.'],
   ['ajustes', '#tela .grupo >> 1', '🔒', 'Do seu jeito de usar', 'Bloqueio por senha ou digital, letra grande, seu nome e quando avisar o vencimento.'],
   ['ajustes', '#tela .grupo >> 2', '💾', 'Guarde uma cópia', 'Baixe um backup de vez em quando.'],
   ['ajustes', '#tela .instalar', '📲', 'Instale no celular', 'No Chrome, toque em “Instalar” (ou ⋮ e “Instalar app”). No iPhone, Compartilhar e “Adicionar à Tela de Início”.'],
@@ -499,8 +502,8 @@ Object.assign(acoes, {
   tutFechar: () => { localStorage.setItem(VISTO, 'sim'); $('#tutorial')?.remove(); },
   tema: nome => { db.ajustes = { tema: nome }; salvar(); },
   coresPadrao: () => { db.ajustes = { tema: temaAtual() }; salvar(); },
-  porFoto: () => escolherFoto(),
-  tirarFoto: () => { localStorage.removeItem(FOTO); desenhar(); },
+  porFoto: v => escolherFoto(v),
+  tirarFoto: v => { localStorage.removeItem(v); desenhar(); },
   som: () => { localStorage.setItem('meucaixa.som', localStorage.getItem('meucaixa.som') === 'nao' ? 'sim' : 'nao'); desenhar(); },
   novaCategoria: () => abrir('Nova categoria',
     lista('tipo', 'É de', Object.entries(TIPOS), 'saida') + listaArea() + campo('nome', 'Nome da categoria', '', 'required maxlength="30"'), d => {
@@ -524,7 +527,7 @@ Object.assign(acoes, {
       if (d.certeza.trim().toUpperCase() !== 'ZERAR') return 'Escreva ZERAR para confirmar.';
       // A marca dos saldos iniciais fica, para eles não voltarem sozinhos.
       db = { ...vazio(), saldosAplicados: db.saldosAplicados };
-      localStorage.removeItem(FOTO);
+      chavesFoto().forEach(k => localStorage.removeItem(k));
       aba = 'inicio';
     })
 });

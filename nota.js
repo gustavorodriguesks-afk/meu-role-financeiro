@@ -111,7 +111,53 @@ async function prepararFoto(arquivo, largura, corte, vizinhos) {
   return tela;
 }
 
+// Leitor principal: PaddleOCR, que roda no próprio aparelho. A foto não sai dele.
+const PADDLE = 'https://esm.sh/@paddleocr/paddleocr-js@0.3.2';
+const ONNX = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+let paddle = null;
+
+// O leitor devolve pedaços soltos: junta os que estão na mesma altura, já descontando a foto torta.
+function emLinhas(pedacos) {
+  const c = pedacos.map(i => {
+    const p = i.poly.map(q => Array.isArray(q) ? q : [q.x, q.y]), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return { t: i.text, x: Math.min(...xs), cx: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2,
+      h: Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]), incl: (p[1][1] - p[0][1]) / ((p[1][0] - p[0][0]) || 1) };
+  });
+  const giro = c.map(i => i.incl).sort((a, b) => a - b)[Math.floor(c.length / 2)] || 0;
+  c.forEach(i => i.r = i.y - giro * i.cx);
+  c.sort((a, b) => a.r - b.r);
+  const linhas = [];
+  for (const i of c) {
+    const l = linhas.at(-1);
+    if (l && Math.abs(i.r - l[0].r) < i.h * 0.55) l.push(i); else linhas.push([i]);
+  }
+  return linhas.map(l => l.sort((a, b) => a.x - b.x).map(i => i.t).join(' ')).join('\n');
+}
+
+// Acertos comuns da leitura: zero no lugar da letra O e a quantidade grudada no preço.
+const arrumar = t => t.replace(/×/g, 'x').replace(/(\d)\s*(UN|KG)\s*x\s*/gi, '$1 $2 x ')
+  .replace(/(?<=[A-ZÀ-Ú]{2})0(?![\d.,])|(?<![\d.,])0(?=[A-ZÀ-Ú]{2})/g, 'O');
+
+async function lerPaddle(arquivo) {
+  paddle ||= import(PADDLE).then(m => m.PaddleOCR.create({ lang: 'ch', ocrVersion: 'PP-OCRv5',
+    ortOptions: { backend: 'wasm', wasmPaths: ONNX, numThreads: 1 } }));
+  const leitor = await paddle;
+  const img = await createImageBitmap(arquivo), k = Math.min(2, 1800 / img.width, 3200 / img.height);
+  const tela = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+  tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+  const [r] = await leitor.predict(tela, { textDetLimitSideLen: 1600, textDetLimitType: 'max' });
+  return arrumar(emLinhas(r.items));
+}
+
 async function lerFoto(arquivo) {
+  try {
+    const texto = await lerPaddle(arquivo);
+    if (texto.trim()) return [texto];
+  } catch (e) { paddle = null; console.warn('Leitor principal falhou, usando o reserva', e); }
+  return lerReserva(arquivo);
+}
+
+async function lerReserva(arquivo) {
   if (!window.Tesseract) await new Promise((ok, falha) =>
     document.head.append(Object.assign(document.createElement('script'), { src: TESSERACT, onload: ok, onerror: falha })));
   const leitor = await Tesseract.createWorker('por');
@@ -124,29 +170,39 @@ async function lerFoto(arquivo) {
   return textos;
 }
 
+// Toda foto do app passa por aqui: a câmera abre direto, e a galeria fica ao lado.
+function pedirFoto(titulo, texto, usar) {
+  const f = $('#form');
+  f.innerHTML = `<h3>${titulo}</h3>${texto}
+    <div class="acoes"><button type="button" class="ok" id="daCamera">📷 Abrir câmera</button><button type="button" id="daGaleria">🖼️ Galeria</button><button type="button" data-a="fechar">Cancelar</button></div>`;
+  f.oninput = null;
+  f.onsubmit = e => e.preventDefault();
+  for (const [id, camera] of [['daCamera', true], ['daGaleria', false]]) $('#' + id).onclick = () => {
+    const campo = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+    if (camera) campo.setAttribute('capture', 'environment');
+    campo.onchange = () => { if (campo.files[0]) usar(campo.files[0]); };
+    $('#modal').close();
+    campo.click();
+  };
+  if (!$('#modal').open) $('#modal').showModal();
+}
+
 function escolherNota() {
-  const campoFoto = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
-  campoFoto.onchange = async () => {
-    if (!campoFoto.files[0]) return;
-    $('#form').innerHTML = '<h3>Lendo a nota…</h3><p>Pode levar até um minuto. Na primeira vez precisa de internet.</p>';
+  const ler = async arquivo => {
+    $('#form').innerHTML = '<h3>Lendo a nota…</h3><p>Pode levar até um minuto. Na primeira vez o app baixa o leitor (cerca de 40 MB): prefira o Wi-Fi.</p>';
     $('#form').onsubmit = e => e.preventDefault();
     $('#modal').showModal();
     let textos = [''], aviso = 'Confira tudo antes de salvar: a leitura pode errar.';
-    try { textos = await lerFoto(campoFoto.files[0]); }
+    try { textos = await lerFoto(arquivo); }
     catch { aviso = 'Não consegui ler a foto. Preencha à mão ou tente outra foto.'; }
     if (!$('#modal').open) return; // fechou a janela enquanto lia
     $('#modal').close();
-    conferirNota(juntar(textos), aviso, URL.createObjectURL(campoFoto.files[0]));
+    conferirNota(juntar(textos), aviso, URL.createObjectURL(arquivo));
   };
   // Antes de abrir a câmera, avisa que a leitura não é perfeita.
-  const f = $('#form');
-  f.innerHTML = `<h3>📷 Foto da nota</h3><p>A leitura é automática e pode errar um pouco em nomes e valores.</p>
+  pedirFoto('📷 Foto da nota', `<p>A leitura é automática e pode errar um pouco em nomes e valores.</p>
     <p>Depois da foto você confere tudo e <b>faz os ajustes</b> antes de salvar.</p>
-    <p><small>Para ler melhor: nota esticada, boa luz e a foto de perto.</small></p>
-    <div class="acoes"><button type="button" data-a="fechar">Cancelar</button><button class="ok">Tirar ou escolher foto</button></div>`;
-  f.oninput = null;
-  f.onsubmit = e => { e.preventDefault(); $('#modal').close(); campoFoto.click(); };
-  $('#modal').showModal();
+    <p><small>Para ler melhor: nota esticada, boa luz e a foto de perto.</small></p>`, ler);
 }
 
 const lerItens = texto => texto.split('\n').map(l => l.trim()).filter(Boolean).map(l => {

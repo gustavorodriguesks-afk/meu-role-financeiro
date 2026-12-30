@@ -401,3 +401,12 @@ html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
 @keyframes entrarCapa{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes sumirCapa{to{opacity:0;visibility:hidden}}
 .categoria[data-a]{cursor:pointer}
+/* Botões do cartão do cliente: uma linha só, com ícone, e respondem ao toque. */
+.acoes.rapidas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,58px);justify-content:end;gap:4px;margin-top:8px}
+.acoes.rapidas button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:5px 0;font-size:11px;border-radius:11px;transition:transform .15s,box-shadow .15s,border-color .15s}
+.acoes.rapidas i{font-style:normal;font-size:15px;line-height:1.2;transition:transform .2s cubic-bezier(.3,2,.5,1)}
+.acoes.rapidas button:hover{border-color:var(--cor)}
+.acoes.rapidas button:active{transform:scale(.92);box-shadow:0 0 0 3px color-mix(in srgb,var(--cor) 45%,transparent)}
+.acoes.rapidas button:active i{transform:scale(1.35) rotate(-8deg)}
+.acoes.rapidas .ok i{font-weight:800}
+.acoes.rapidas .sair:active{box-shadow:0 0 0 3px #ff8a8077;border-color:#ff8a80}

@@ -489,7 +489,7 @@ const telas = {
       return `<div class="card cliente ${f <= 0 ? 'st-paga' : d < 0 ? 'st-atrasada' : d <= 3 ? 'st-perto' : ''}"><div class="linha"><div><b>${esc(t.cliente)}</b><small>${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''} · ${emQuanto(t.data)}</small></div>
         <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
         <small>Recebido ${brl(r)} de ${brl(t.total)} · ${pct}%</small>${barra(Math.min(r, t.total), t.total)}
-        <div class="acoes">${f > 0 ? botao('receber', t.id, 'Receber', 'ok') : ''}${botao('agendaTrab', t.id, '📅 Agenda')}${botao('editarTrab', t.id, 'Editar')}${botao('apagarTrab', t.id, 'Apagar')}</div></div>`;
+        <div class="acoes rapidas">${f > 0 ? botao('receber', t.id, '<i>✓</i>Confirmar', 'ok') : ''}${botao('agendaTrab', t.id, '<i>📅</i>Agenda')}${botao('editarTrab', t.id, '<i>✏️</i>Editar')}${botao('apagarTrab', t.id, '<i>🗑️</i>Cancelar', 'sair')}</div></div>`;
     }).join('') || nada('Cadastre um cliente para controlar sinal e valor que falta.'));
   }
 };
@@ -918,7 +918,7 @@ const acoes = {
     salvar();
   },
   editarTrab: (_, id) => formTrab(achar('trabalhos', id)),
-  apagarTrab: (_, id) => apagar('trabalhos', id, 'Cliente apagado, com o sinal e os pagamentos'),
+  apagarTrab: (_, id) => apagar('trabalhos', id, 'Cliente cancelado. O sinal e os pagamentos saíram junto'),
   receber: (_, id) => {
     const t = achar('trabalhos', id), falta = t.total - recebido(t);
     abrir('Receber de ' + esc(t.cliente), dinheiro('valor', 'Valor recebido', falta) + listaMeio() + campo('data', 'Data', hoje(), 'type="date" required'), d => {

@@ -129,11 +129,11 @@ telas.contas = () => {
 /* ---------- Clientes: cobrar ---------- */
 acoes.cobrar = (_, id) => {
   const t = achar('trabalhos', id);
-  zap(`Oi, ${t.cliente}! Passando para lembrar do nosso combinado de ${dataBR(t.data)}. Falta ${brl(t.total - recebido(t))} de ${brl(t.total)}. Obrigado!`);
+  zap(`Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`);
 };
 const telaClientes = telas.clientes;
-telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)">Receber<\/button>/g,
-  (tudo, id) => tudo + botao('cobrar', id, 'Cobrar'));
+telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)"><i>✓<\/i>Confirmar<\/button>/g,
+  (tudo, id) => tudo + botao('cobrar', id, '<i>💬</i>Lembrar'));
 
 /* ---------- instalar o app ---------- */
 const SEM_CONVITE = 'meucaixa.instalar';

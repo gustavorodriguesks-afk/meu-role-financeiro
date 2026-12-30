@@ -55,6 +55,8 @@ let db = vazio();
 try { db = { ...vazio(), ...JSON.parse(localStorage.getItem(CHAVE) || '{}') }; }
 catch { alert('Não consegui ler os dados salvos. Restaure um backup no fim da aba Início.'); }
 let aba = 'inicio', mes = hoje().slice(0, 7);
+// Conta ou Cartão: o botão Extrato volta para a opção em que você estava.
+let extrato = localStorage.getItem('meucaixa.extrato') === 'cartao' ? 'cartao' : 'lanc';
 // A aba Contas abre no mês seguinte ao de hoje, como a fatura aberta na aba Cartão.
 const mesSeguinte = () => somaMes(hoje().slice(0, 7) + '-01', 1).slice(0, 7);
 let mesContas = '';
@@ -501,7 +503,8 @@ function desenhar() {
   // O botão de voltar acende quando o mês na tela não é o atual.
   const [visto, atual] = aba === 'cartao' ? [mesFatura, faturaDe(hoje())] : aba === 'contas' ? [mesContas, mesSeguinte()] : [mes, mesAtivo()];
   $('[data-a=mesAtual]').classList.toggle('fora', visto !== atual);
-  $('#abas').innerHTML = Object.entries(ABAS).filter(([k]) => k !== 'cartao').map(([k, v]) => `<button data-a="aba" data-v="${k}" class="${k === (aba === 'cartao' ? 'lanc' : aba) ? 'on' : ''}"><span class="emoji icone">${ICONES[k]}</span>${v}</button>`).join('');
+  if (aba === 'lanc' || aba === 'cartao') localStorage.setItem('meucaixa.extrato', extrato = aba);
+  $('#abas').innerHTML = Object.entries(ABAS).filter(([k]) => k !== 'cartao').map(([k, v]) => `<button data-a="aba" data-v="${k === 'lanc' ? extrato : k}" class="${k === (aba === 'cartao' ? 'lanc' : aba) ? 'on' : ''}"><span class="emoji icone">${ICONES[k]}</span>${v}</button>`).join('');
   $('.mes').hidden = aba === 'ajustes';
   mascarar = document.documentElement.classList.contains('oculto');
   $('#tela').innerHTML = telas[aba]();

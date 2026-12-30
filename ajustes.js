@@ -289,6 +289,7 @@ const PASSOS = [
       ['tema', 'Próximos meses', 'O que já está comprometido e o que termina em cada mês.'],
       ['conta', 'Guardado e Assinaturas', 'Separe uma reserva e veja quanto as assinaturas custam por ano.'],
       ['copiar', 'Buscar e Resumo', 'Ache um gasto de qualquer mês e veja para onde o dinheiro foi.'],
+      ['subir', 'Saques', 'O histórico de saques e depósitos, com a data de cada um.'],
       ['tutorial', 'Avisos e lucro', 'O Início avisa quando uma categoria passa do costume. Em Clientes, o lucro do trabalho.']],
     dica: 'No Android, segure o ícone do app instalado para lançar um gasto direto.' },
   { titulo: 'Extrato', icone: "📋", area: "Dia a dia",

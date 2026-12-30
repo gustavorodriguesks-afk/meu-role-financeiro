@@ -134,6 +134,12 @@ const trocasDoMes = m => {
   return l.length ? `<h2>Saques e depósitos</h2><div class="card">${l.map(x => `<div class="linha info"><span>${x.meio === 'digital' ? 'Saque' : 'Depósito'}<small>${dataBR(x.data)}</small></span><b>${brl(x.valor)}</b>${botao('apagarTroca', x.troca, '✕')}</div>`).join('')}</div>` : '';
 };
 
+acoes.historicoTroca = () => {
+  const l = db.lanc.filter(x => x.tipo === 'manda' && x.troca).sort((a, b) => b.data.localeCompare(a.data));
+  janela('🔁 Saques e depósitos', l.length ? l.map(x => linhaInfo(x.meio === 'digital' ? 'Saque' : 'Depósito', brl(x.valor), dataBR(x.data))).join('')
+    : nada('Nenhum ainda. Use o botão 🔁 no Início, entre o dinheiro digital e o físico.'));
+};
+
 /* ---------- o que já está comprometido ---------- */
 const contasAPagar = m => contasDoMes(m).filter(c => !c.pago && !c.outra).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0);
 const cartoesAPagar = m => CARTOES.reduce((t, n) => t + faturaAberta(m, n), 0);
@@ -394,7 +400,7 @@ acoes.boleto = async () => {
 const FERRAMENTAS = [
   ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas']]],
   ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva']]],
-  ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela']]]
+  ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela'], ['historicoTroca', '🔁', 'Saques', 'E depósitos, com data']]]
 ];
 // A aba fica antes de Ajustes.
 const ajustesNome = ABAS.ajustes, ajustesIcone = ICONES.ajustes;

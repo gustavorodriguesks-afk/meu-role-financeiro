@@ -134,9 +134,11 @@ const trocasDoMes = m => {
   return l.length ? `<h2>Saques e depósitos</h2><div class="card">${l.map(x => `<div class="linha info"><span>${x.meio === 'digital' ? 'Saque' : 'Depósito'}<small>${dataBR(x.data)}</small></span><b>${brl(x.valor)}</b>${botao('apagarTroca', x.troca, '✕')}</div>`).join('')}</div>` : '';
 };
 
+// Fecha a janela antes, para o aviso com "Desfazer" ficar à vista.
+acoes.apagarDoHistorico = (_, troca) => { $('#modal').close(); acoes.apagarTroca(_, troca); };
 acoes.historicoTroca = () => {
   const l = db.lanc.filter(x => x.tipo === 'manda' && x.troca).sort((a, b) => b.data.localeCompare(a.data));
-  janela('🔁 Saques e depósitos', l.length ? l.map(x => linhaInfo(x.meio === 'digital' ? 'Saque' : 'Depósito', brl(x.valor), dataBR(x.data))).join('')
+  janela('🔁 Saques e depósitos', l.length ? l.map(x => `<div class="linha info"><span>${x.meio === 'digital' ? 'Saque' : 'Depósito'}<small>${dataBR(x.data)}</small></span><b>${brl(x.valor)}</b>${botao('apagarDoHistorico', x.troca, '🗑️ Excluir')}</div>`).join('')
     : nada('Nenhum ainda. Use o botão 🔁 no Início, entre o dinheiro digital e o físico.'));
 };
 

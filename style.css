@@ -356,3 +356,10 @@ body::before{background:radial-gradient(70vmax 55vmax at 100% 0%,color-mix(in sr
 #relatorio{display:none}
 @media print{body{background:#fff;color:#000;padding:0;max-width:none}body::before,body::after,header,nav,main,#desfazer,dialog{display:none!important}
 #relatorio{display:block;padding:8px}#relatorio table{width:100%;border-collapse:collapse;font-size:12px}#relatorio th,#relatorio td{border:1px solid #999;padding:4px 8px;text-align:left}#relatorio p{margin:8px 0}}
+/* Ferramentas e janelas de informação. */
+.ferramentas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ferramentas button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;font-size:12px;line-height:1.2}
+.ferramentas .emoji{font-size:20px}
+.linha.info{padding:8px 0;border-bottom:1px solid var(--linha);gap:8px}.linha.info>span{flex:1;min-width:0}.linha.info>b{white-space:nowrap}
+.linha.info small{display:block;font-weight:400}
+#form h4{margin:16px 0 0;font-size:15px}

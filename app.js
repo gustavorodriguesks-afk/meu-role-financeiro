@@ -121,7 +121,7 @@ const saldoAte = lista => {
   // Com o mês anterior finalizado antes da hora, o mês em andamento já conta inteiro.
   const adiantado = mesAtivo() > hoje().slice(0, 7);
   const l = lista.filter(x => x.data <= hoje() || (adiantado && x.data.slice(0, 7) <= mesAtivo()));
-  return soma(tipoDe(l, 'entrada')) - soma(tipoDe(l, 'saida')) - soma(tipoDe(l, 'fatura'));
+  return soma(tipoDe(l, 'entrada')) + soma(tipoDe(l, 'recebe')) - soma(tipoDe(l, 'saida')) - soma(tipoDe(l, 'fatura')) - soma(tipoDe(l, 'manda'));
 };
 // Lançamentos antigos, sem o campo, contam como digital.
 // Compra no cartão (meio 'cartao') só tira dinheiro quando a fatura é paga (tipo 'fatura').
@@ -423,11 +423,11 @@ const telas = {
     ${numeros}
     ${grafico}
     <h2>Gastos por categoria</h2>${ordem.length ? `<div class="card">${rosca(ordem, totalCats)}${ordem.map(([c, v], i) =>
-      `<div class="categoria"><div class="linha"><span><i class="ponto" style="background:${COR_CAT[i % COR_CAT.length]}"></i>${esc(c)}</span><span class="valor">${brl(v)} <small>${Math.round(v / totalCats * 100)}%</small></span></div>${barra(v, totalCats)}</div>`).join('')}
+      `<div class="categoria"><div class="linha"><span><i class="ponto" style="background:${COR_CAT[i % COR_CAT.length]}"></i>${esc(c)}</span><span class="valor">${brl(v)} <small>${Math.round(v / totalCats * 100)}%</small></span></div>${barra(v, totalCats).replace('style="', `style="background:${COR_CAT[i % COR_CAT.length]};`)}</div>`).join('')}
       <div class="linha total-cats"><span>Total</span><b class="valor">${brl(totalCats)}</b></div></div>` : nada('Nenhum gasto neste mês.')}`;
   },
   lanc() {
-    const l = doMes(mes).filter(x => x.meio !== 'cartao' && x.meio !== 'fora').reverse().sort((a, b) => b.data.localeCompare(a.data));
+    const l = doMes(mes).filter(x => x.meio !== 'cartao' && x.meio !== 'fora' && !x.troca).reverse().sort((a, b) => b.data.localeCompare(a.data));
     const ent = soma(tipoDe(l, 'entrada')), sai = saidas(l);
     const vistos = filtro === 'tudo' ? l : l.filter(x => (x.tipo === 'entrada') === (filtro === 'entrada'));
     return `<div class="linha"><h2>Lançamentos do mês</h2>${botao('novoLanc', '', '+ Lançamento')}</div>

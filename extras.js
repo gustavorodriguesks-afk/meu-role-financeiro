@@ -50,7 +50,7 @@ acoes.repetir = (_, id) => {
 
 const botoesRelatorio = () => `<div class="acoes relatorio">${botao('planilhaMes', '', '📄 Planilha do mês')}${botao('pdfMes', '', '🖨️ Relatório em PDF')}</div>`;
 const mesDoRelatorio = () => aba === 'cartao' ? mesFatura : mes;
-const linhasDoMes = () => (aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao'))
+const linhasDoMes = () => (aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && !l.troca))
   .sort((a, b) => a.data.localeCompare(b.data))
   .map(l => [dataBR(l.data), l.desc || l.cat, l.cat, AREAS[l.area] || '', l.tipo === 'entrada' ? 'Entrada' : 'Saída',
     meioDe(l) === 'cartao' || l.tipo === 'fatura' ? cartaoDe(l) : MEIOS[meioDe(l)] || 'Outro', (l.tipo === 'entrada' ? '' : '-') + (l.valor / 100).toFixed(2).replace('.', ',')]);
@@ -68,7 +68,7 @@ acoes.planilhaMes = () => {
 acoes.pdfMes = () => {
   let folha = $('#relatorio');
   if (!folha) document.body.append(folha = Object.assign(document.createElement('div'), { id: 'relatorio' }));
-  const lista = aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && l.meio !== 'fora');
+  const lista = aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && l.meio !== 'fora' && !l.troca);
   const ent = soma(tipoDe(lista, 'entrada')), sai = aba === 'cartao' ? soma(lista) : saidas(lista);
   folha.innerHTML = `<h2>Meu Rolê Financeiro · ${aba === 'cartao' ? 'Fatura de ' : ''}${nomeMes(mesDoRelatorio())}</h2>
     <p>${aba === 'cartao' ? `Total: <b>${brl(sai)}</b>` : `Entradas: <b>${brl(ent)}</b> · Saídas: <b>${brl(sai)}</b> · Resultado: <b>${brl(ent - sai)}</b>`}</p>

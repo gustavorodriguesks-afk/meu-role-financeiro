@@ -18,7 +18,7 @@ acoes.olho = () => {
 };
 
 /* ---------- Extrato: conta ou cartão, repetir e relatório ---------- */
-const trocaExtrato = () => `<div class="filtros troca">${[['lanc', 'Conta'], ['cartao', 'Cartão']].map(([k, t]) => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const trocaExtrato = () => `<div class="filtros troca">${[['lanc', 'Movimentação'], ['cartao', 'Cartão']].map(([k, t]) => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 
 // Os gastos que você mais repete: mesmo nome duas vezes ou mais nos últimos 90 dias.
 function maisRepetidos() {

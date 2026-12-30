@@ -220,7 +220,7 @@ const PASSOS = [
     como: ["Toque em “+ Conta” e informe valor e dia do vencimento.", "Deixe marcado todo mês para as contas fixas.", "Pagou? Toque no ✓."], resumo: 'Os vencimentos do mês, para nada passar do prazo.',
     exemplo: ex(reg('🌐 Internet', 'Vence em 3 dias', 'R$ 99,90'), reg('🏍️ Moto', 'Parcela 8 de 36', 'R$ 410,00'), reg('📄 Aluguel', 'Paga', 'R$ 700,00', 'pos')),
     itens: [['categoria', 'Cadastrar', 'Em “+ Conta”: todo mês ou só uma vez, com última parcela se tiver.'],
-      ['conta', 'Pagar', 'Toque no ✓, ou arraste o card para a direita, e o valor sai do seu saldo.'],
+      ['conta', 'Pagar', 'Toque no ✓ e o valor sai do seu saldo.'],
       ['personalizar', 'Editar ou apagar', 'Toque no card ou arraste para a esquerda. Apagou sem querer? Toque em “Desfazer”.'],
       ['cores', 'Ícone', 'Sai sozinho pelo nome. Na edição da conta dá para escolher outro.'],
       ['baixar', 'Desconto', 'Informe o desconto para quem paga antes do vencimento.'],

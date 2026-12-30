@@ -1014,10 +1014,8 @@ function soltarCard() {
   if (lado !== undefined) {
     arrastou = Date.now();
     card.style.transform = '';
-    card.classList.remove('vai-pagar', 'vai-editar');
-    const { conta, mes: ref, pago } = card.dataset;
-    if (lado > 80) pago ? acoes.desfazerConta('', pago) : acoes.pagarConta(ref, conta);
-    else if (lado < -80) acoes.editarConta('', conta);
+    card.classList.remove('vai-editar');
+    if (lado < -80) acoes.editarConta('', card.dataset.conta);
     return;
   }
   if (!ativo) return;
@@ -1051,8 +1049,8 @@ document.addEventListener('pointermove', e => {
   }
   if (arraste.lado !== undefined) {
     arraste.lado = dx;
-    arraste.card.style.transform = `translateX(${Math.max(-130, Math.min(130, dx))}px)`;
-    arraste.card.classList.toggle('vai-pagar', dx > 80);
+    // Só anda para a esquerda (editar); pagar é pelo botão ✓.
+    arraste.card.style.transform = `translateX(${Math.max(-130, Math.min(0, dx))}px)`;
     arraste.card.classList.toggle('vai-editar', dx < -80);
     return;
   }

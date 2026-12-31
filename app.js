@@ -15,6 +15,8 @@ const MEIOS = { digital: 'Digital', fisico: 'Físico' };
 const CARTOES = ['Meu cartão'];
 const cartaoDe = l => CARTOES.length > 1 && l.cartao === CARTOES[1] ? CARTOES[1] : CARTOES[0];
 const AREAS = { tudo: 'Tudo', pessoal: 'Pessoal', estudio: 'Estúdio' };
+// Agendar clientes é da versão com a Agenda (R$ 15,00): o login marca quem comprou.
+const agendaPaga = () => localStorage.getItem('meucaixa.agendaPaga') === 'sim';
 const ICONES = { inicio: '🏠', lanc: '📋', cartao: '💳', contas: '🧾', clientes: '👥' };
 const ABAS = { inicio: 'Início', lanc: 'Extrato', cartao: 'Cartão', contas: 'Contas', clientes: 'Clientes' };
 
@@ -486,7 +488,7 @@ const telas = {
     const digital = saldoNoMes('digital'), fisico = saldoNoMes('fisico'), saldo = digital + fisico;
     const guardado = agora ? db.metas.reduce((s, m) => s + m.guardado, 0) : 0;
     const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.outra));
-    const aReceber = agora ? db.trabalhos.reduce((s, t) => s + Math.max(0, t.total - recebido(t)), 0) : 0;
+    const aReceber = agora && agendaPaga() ? db.trabalhos.reduce((s, t) => s + Math.max(0, t.total - recebido(t)), 0) : 0;
     const livre = saldo - guardado - aPagar;
     const velhas = agora ? pendentesAnteriores() : [];
     const contasVelhas = soma(velhas.filter(x => !x.fatura)), faturasVelhas = soma(velhas.filter(x => x.fatura));
@@ -572,7 +574,7 @@ const telas = {
     ${agora && window.cardSalario ? cardSalario() : ''}
     ${devo}
     ${alertas}
-    ${agora ? `<div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
+    ${agora && agendaPaga() ? `<div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
     ${proximas.length ? `<div class="linha"><h2>Próximas contas</h2>${botao('aba', '', 'Ver todas', 'ver-todas').replace('data-id=""', 'data-v="contas"')}</div>` + proximas.slice(0, 3).map(c => c.fatura ? itemFatura(c) : itemConta(c)).join('') : ''}
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>
       ${linha('Sobrou e passou para ' + nomeMes(proximoMes(mes)), saldoBR(saldo), saldo < 0 ? 'neg' : 'pos')}
@@ -678,7 +680,7 @@ function desenhar() {
   const [visto, atual] = aba === 'cartao' ? [mesFatura, faturaDe(hoje())] : aba === 'contas' ? [mesContas, mesSeguinte()] : [mes, mesAtivo()];
   $('[data-a=mesAtual]').classList.toggle('fora', visto !== atual);
   if (aba === 'lanc' || aba === 'cartao') localStorage.setItem('meucaixa.extrato', extrato = aba);
-  $('#abas').innerHTML = Object.entries(ABAS).filter(([k]) => k !== 'cartao').map(([k, v]) => `<button data-a="aba" data-v="${k === 'lanc' ? extrato : k}" class="${k === (aba === 'cartao' ? 'lanc' : aba) ? 'on' : ''}"><span class="emoji icone">${ICONES[k]}</span>${v}</button>`).join('');
+  $('#abas').innerHTML = Object.entries(ABAS).filter(([k]) => k !== 'cartao' && (k !== 'clientes' || window.SO_CALENDARIO)).map(([k, v]) => `<button data-a="aba" data-v="${k === 'lanc' ? extrato : k}" class="${k === (aba === 'cartao' ? 'lanc' : aba === 'clientes' && !window.SO_CALENDARIO ? 'ferramentas' : aba) ? 'on' : ''}"><span class="emoji icone">${ICONES[k]}</span>${v}</button>`).join('');
   $('.mes').hidden = aba === 'ajustes';
   mascarar = document.documentElement.classList.contains('oculto');
   $('#tela').innerHTML = telas[aba]();

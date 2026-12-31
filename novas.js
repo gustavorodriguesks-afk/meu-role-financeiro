@@ -463,7 +463,7 @@ function agendaDoMes(m) {
     valor: c.pago ? c.pago.valor : c.fatura ? c.valor : valorConta(achar('contas', c.id), c.venc, hoje()),
     estado: c.pago ? 'paga' : c.venc < hoje() ? 'atrasada' : 'aberta',
     pagaEm: !c.pago ? '' : c.pago.data || db.lanc.filter(l => l.tipo === 'fatura' && l.faturaMes === m && cartaoDe(l) === c.cartao).map(l => l.data).sort().at(-1) }));
-  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total - recebido(t) > 0 ? t.total - recebido(t) : t.total, whats: t.whats ? foneBR(t.whats) : '',
+  const clientes = (agendaPaga() ? db.trabalhos : []).filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total - recebido(t) > 0 ? t.total - recebido(t) : t.total, whats: t.whats ? foneBR(t.whats) : '',
     estado: recebido(t) >= t.total ? 'paga' : t.data < hoje() ? 'atrasada' : 'aberta' }))
     .sort((a, b) => a.hora.localeCompare(b.hora));
   return { contas, clientes };
@@ -511,7 +511,7 @@ delete ABAS.ajustes;
 delete ICONES.ajustes;
 Object.assign(ABAS, { ferramentas: 'Ferramentas', ajustes: ajustesNome });
 Object.assign(ICONES, { ferramentas: '🧰', ajustes: ajustesIcone });
-telas.ferramentas = () => calendario() + FERRAMENTAS.map(([titulo, itens]) => `<h2>${titulo}</h2><div class="ferramentas">${itens.filter(([a]) => a !== 'voz' || Fala)
+telas.ferramentas = () => '<button type="button" class="zap" data-a="aba" data-v="clientes">' + (agendaPaga() ? '👥' : '🔒') + ' Clientes</button>' + calendario() + FERRAMENTAS.map(([titulo, itens]) => `<h2>${titulo}</h2><div class="ferramentas">${itens.filter(([a]) => a !== 'voz' || Fala)
   .map(([a, e, t, sobre]) => botao(a, '', `<span class="emoji">${e}</span><b>${t}</b><small>${sobre}</small>`)).join('')}</div>`).join('');
 
 const inicioSemNovas = telas.inicio, extratoSemNovas = telas.lanc;
@@ -523,11 +523,15 @@ const contasSemNovas = telas.contas;
 telas.contas = () => botao('boleto', '', '📷 Ler código de barras', 'zap') + contasSemNovas();
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
 
+// Quem não tem a versão com a Agenda vê o que ela faz e onde comprar.
+const clientesTravado = () => `<div class="card"><b>🔒 Agendar clientes é da versão com a Agenda</b><p>Feita para autônomos: cliente marcado no calendário, sinal, quanto falta receber e lembrete no WhatsApp. Custa R$ 15,00, uma vez só.</p><p>Compre com o mesmo e-mail que você usa para entrar. O que você já anotou continua guardado.</p><p style="margin-top:14px"><a href="https://pay.kiwify.com.br/RYkGdjN" target="_blank" rel="noopener" style="display:block;text-align:center;padding:13px;border-radius:99px;background:#e2c275;color:#1a1205;font-weight:800;text-decoration:none">Quero a versão com a Agenda</a></p></div>`;
+// Clientes fica dentro de Ferramentas, com o caminho de volta no topo.
+const clientesSemVolta = telas.clientes;
+if (!window.SO_CALENDARIO) telas.clientes = () => '<div class="voltar"><button type="button" data-a="aba" data-v="ferramentas">‹ Ferramentas</button><b>Clientes</b></div>' + (agendaPaga() ? clientesSemVolta() : clientesTravado());
+
 /* ---------- calendário à parte (calendario.html) ---------- */
 // Endereço próprio: no mesmo endereço do app o Android não deixa instalar um segundo ícone.
 const CALENDARIO = 'https://meurole-calendario.web.app/calendario.html';
-// A Agenda é vendida à parte: o login marca quem comprou.
-const agendaPaga = () => localStorage.getItem('meucaixa.agendaPaga') === 'sim';
 // Dentro do app instalado, o Android precisa abrir no Chrome para poder instalar o segundo ícone.
 acoes.baixarCalendario = () => {
   const url = new URL(CALENDARIO);
@@ -637,7 +641,7 @@ function listaAvisos() {
     if (v) add('faturas', false, 'Fatura ' + n, 'fecha ' + emQuanto(fecha), v, 'contas', fecha);
   });
   db.lanc.filter(x => x.salario && !x.recebido && x.data <= h).forEach(x => add('salario', false, 'Salário', 'confirme se caiu', x.valor, 'inicio', x.data));
-  db.trabalhos.forEach(t => {
+  (agendaPaga() ? db.trabalhos : []).forEach(t => {
     const falta = t.total - recebido(t), n = diasAte(t.data);
     if (falta > 0 && n <= 1) add('clientes', false, t.cliente, n === 1 ? 'agendado para amanhã' : n === 0 ? 'agendado para hoje' : 'ainda não pagou tudo', falta, 'clientes', t.data);
   });

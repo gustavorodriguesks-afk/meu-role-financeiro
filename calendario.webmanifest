@@ -1,0 +1,2 @@
+{"id":"./calendario.html","name":"Calendário Meu Rolê","short_name":"Calendário","lang":"pt-BR","start_url":"./calendario.html","scope":"./calendario.html","display":"standalone","background_color":"#0f4a3c","theme_color":"#0f4a3c",
+ "icons":[{"src":"icon-cal-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-cal-512.png","sizes":"512x512","type":"image/png"}]}

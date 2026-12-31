@@ -491,3 +491,19 @@ dialog[open]{animation:janela-sobe .28s cubic-bezier(.2,1.1,.4,1)}
 .card.fatura{position:relative}.card.fatura .acoes{position:absolute;right:12px;bottom:7px;width:110px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:4px}.card.fatura .acoes button{width:100%;font-size:11px;line-height:1.2;padding:3px 2px;border-radius:7px;white-space:nowrap}.card.fatura>.grande,.card.fatura>small{display:block;margin-right:118px}
 #form .lado{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}#form button.largo{display:block;width:100%;margin-top:4px;padding:11px;border-radius:13px}#form button.tirar{flex:none;padding:4px 9px;border-radius:9px}
 #form .tudo{display:flex;gap:8px}#form .tudo button{flex:1;padding:8px 4px;border-radius:11px}#form .tudo small{display:block;margin-top:2px}#form .tudo button:disabled{opacity:.45}
+/* aba Clientes */
+@keyframes cliSobe{from{opacity:0;transform:translateY(18px)}} @keyframes cliEnche{from{width:0}} @keyframes cliPisca{50%{box-shadow:0 0 0 5px transparent}}
+.cli-painel{text-align:center;padding:14px 16px 12px}.cli-painel>small{letter-spacing:2px;text-transform:uppercase}.cli-painel strong{display:block;font:700 38px/1.2 Georgia,serif;color:var(--cor)}.cli-painel .linha{margin:0;gap:8px}
+.cli-barra{height:5px;border-radius:9px;background:#ffffff17;overflow:hidden;margin:10px 0 6px}.cli-barra i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--cor),var(--verde));animation:cliEnche 1s .25s cubic-bezier(.2,.8,.2,1) both}.cli-barra.grande{height:10px}
+.cli-busca{width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 14px;border-radius:14px;border:1px solid var(--linha);background:var(--card);color:var(--txt);font:inherit}
+.card.cli{padding:12px 14px;animation:cliSobe .45s cubic-bezier(.2,.8,.2,1) both;transition:transform .15s}.card.cli:active{transform:scale(.985)}.card.cli.ruim{border-color:var(--vermelho)}.card.cli[hidden]{display:none}
+.cli-topo{display:flex;gap:10px;align-items:center}.cli-bola{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#06150f;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent)}
+.cli-quem{flex:1;min-width:0}.cli-quem b{display:block}.cli-quem small{display:block}.cli-valor{text-align:right}.cli-valor b{display:block;white-space:nowrap}
+.cli-selo{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid var(--linha)}.cli.ruim .cli-selo{border-color:var(--vermelho);color:var(--vermelho)}.cli.bom .cli-selo{border-color:var(--verde);color:var(--verde)}.cli.hoje .cli-selo{border-color:var(--cor);background:var(--cor);color:#1a1205;box-shadow:0 0 0 0 color-mix(in srgb,var(--cor) 60%,transparent);animation:cliPisca 1.8s infinite}
+.cli-pe{display:flex;justify-content:space-between;align-items:center;gap:6px}.cli-pe span{display:flex;gap:6px}.cli-pe button{font-size:13px;padding:6px 10px;white-space:nowrap}.cli-pe em{font-size:12px;opacity:.55}
+.cli-mais{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s}.cli-mais>div{overflow:hidden;display:flex;gap:6px;visibility:hidden;transition:visibility .3s}.cli-mais button{flex:1;font-size:13px;padding:7px 4px;margin-top:10px}
+.cli.aberto .cli-mais{grid-template-rows:1fr}.cli.aberto .cli-mais>div{visibility:visible}
+.cli-busca[hidden]{display:none}
+/* calendário à parte */
+.cal-mes{display:flex;align-items:center;justify-content:space-between;gap:8px}.cal-mes button{flex:none;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid #1d150555;background:#ffffff40;color:#1d1505;font-size:24px;line-height:1}
+.so-calendario nav,.so-calendario .mes .seletor,.so-calendario .mes .sino{display:none}

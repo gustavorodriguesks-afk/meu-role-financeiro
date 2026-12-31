@@ -110,11 +110,6 @@ const abrirZap = (id, negocio) => {
 };
 acoes.zapNegocio = (_, id) => abrirZap(id, true);
 acoes.zapPessoal = (_, id) => abrirZap(id, false);
-const telaClientes = telas.clientes;
-telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)"><i>✓<\/i>Confirmar<\/button>/g,
-  (tudo, id) => tudo + botao('cobrar', id, '<i>💬</i>Lembrar'))
-  // Balão da mensagem do lembrete, ao lado do “+ Cliente”.
-  .replace(/<button[^>]*data-a="novoTrab"[^>]*>[^<]*<\/button>/, mais => `<span class="par-botoes"><button type="button" data-a="textoZap" title="Mensagem do lembrete" aria-label="Mensagem do lembrete">💬</button>${mais}</span>`);
 
 /* ---------- instalar o app ---------- */
 const SEM_CONVITE = 'meucaixa.instalar';

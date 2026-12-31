@@ -108,6 +108,19 @@ function gerarFixos() {
   }
   return criou;
 }
+// O calendário à parte (e outra aba) grava nos mesmos dados: quando um muda, o outro relê na hora,
+// senão a próxima gravação daqui apagaria o que foi feito lá.
+function relerDados() {
+  const guardado = localStorage.getItem(CHAVE);
+  if (!guardado || guardado === JSON.stringify(db)) return;
+  try { db = { ...vazio(), ...JSON.parse(guardado) }; } catch { return; }
+  // Um formulário aberto ainda aponta para os dados antigos: fecha, para não gravar por cima.
+  $('#modal').close();
+  desenhar();
+}
+addEventListener('storage', e => { if (e.key === CHAVE) relerDados(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) relerDados(); });
+
 function salvar() {
   gerarFixos();
   try { localStorage.setItem(CHAVE, JSON.stringify(db)); }
@@ -613,20 +626,47 @@ const telas = {
       ${db.config.pessoa || dela.length ? `<details class="dela" ${outraAberta ? 'open' : ''} ontoggle="outraAberta = this.open"><summary>${botao('nomePessoa', '', '✎', 'lapis-nome')}${esc(db.config.pessoa || 'Outra pessoa')} · ${total(dela)}</summary>${itens(dela)}</details>` : ''}`;
   },
   clientes() {
-    const l = [...db.trabalhos].sort((a, b) => (recebido(a) >= a.total) - (recebido(b) >= b.total) || b.data.localeCompare(a.data));
-    const abertos = l.filter(t => recebido(t) < t.total);
-    const painel = !l.length ? '' : resumo([['A receber', brl(abertos.reduce((v, t) => v + t.total - recebido(t), 0)), 'pos'],
-      ['Já recebido', brl(abertos.reduce((v, t) => v + recebido(t), 0))], ['Em aberto', String(abertos.length)]]);
-    return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Cliente')}</div>` + painel + (window.avisoAgenda?.() ?? '') + (l.map(t => {
-      const r = recebido(t), f = t.total - r;
-      const d = diasAte(t.data), pct = t.total ? Math.min(100, Math.round(r / t.total * 100)) : 0;
-      return `<div class="card cliente ${f <= 0 ? 'st-paga' : d < 0 ? 'st-atrasada' : d <= 3 ? 'st-perto' : ''}"><div class="linha"><div><b>${esc(t.cliente)}</b><small>${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''} · ${emQuanto(t.data)}</small>${t.whats ? `<small>💬 ${esc(foneBR(t.whats))}</small>` : ''}</div>
-        <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
-        <small>Recebido ${brl(r)} de ${brl(t.total)} · ${pct}%</small>${barra(Math.min(r, t.total), t.total)}
-        <div class="acoes rapidas">${f > 0 ? botao('receber', t.id, '<i>✓</i>Confirmar', 'ok') : ''}${botao('agendaTrab', t.id, '<i>📅</i>Agenda')}${botao('editarTrab', t.id, '<i>✏️</i>Editar')}${botao('apagarTrab', t.id, '<i>🗑️</i>Cancelar', 'sair')}</div></div>`;
-    }).join('') || nada('Cadastre um cliente para controlar sinal e valor que falta.'));
+    // Em aberto primeiro, pela data (o atrasado fica no alto); quitados no fim, os mais novos antes.
+    const quando = t => t.data + (t.hora || '');
+    const l = [...db.trabalhos].sort((a, b) => quando(a).localeCompare(quando(b)));
+    const devendo = l.filter(t => recebido(t) < t.total), pagos = l.filter(t => recebido(t) >= t.total).reverse();
+    const total = l.reduce((v, t) => v + t.total, 0), entrou = l.reduce((v, t) => v + Math.min(recebido(t), t.total), 0);
+    const visiveis = cliFiltro === 'receber' ? devendo : cliFiltro === 'quitados' ? pagos : [...devendo, ...pagos];
+    const painel = !l.length ? '' : `<div class="card cli-painel"><small>A receber</small><strong>${brl(total - entrou)}</strong>
+        <div class="cli-barra grande"><i style="width:${total ? Math.round(entrou / total * 100) : 0}%"></i></div>
+        <div class="linha"><small>Já entrou <b class="pos">${brl(entrou)}</b> de ${brl(total)}</small><small><b>${devendo.length}</b> em aberto</small></div></div>
+      <input class="cli-busca" type="search" placeholder="Buscar cliente" value="${esc(cliBusca)}" oninput="buscarCli(this.value)" ${cliLupa ? '' : 'hidden'}>
+      <div class="filtros">${[['todos', 'Todos'], ['receber', 'A receber'], ['quitados', 'Quitados']].map(([v, r]) => `<button class="${cliFiltro === v ? 'on' : ''}" data-a="filtroCli" data-v="${v}">${r}</button>`).join('')}</div>`;
+    if (cliBusca) setTimeout(() => buscarCli(cliBusca));
+    return `<div class="linha"><h2>Sinais e clientes</h2><span class="par-botoes"><button type="button" data-a="textoZap" title="Mensagem do lembrete" aria-label="Mensagem do lembrete">💬</button><button type="button" data-a="lupaCli" title="Buscar cliente" aria-label="Buscar cliente">🔎</button>${botao('novoTrab', '', '+ Cliente')}</span></div>` + painel + (window.avisoAgenda?.() ?? '') +
+      (visiveis.map(cliCartao).join('') || nada(l.length ? 'Nenhum cliente aqui.' : 'Cadastre um cliente para controlar sinal e valor que falta.'));
   }
 };
+
+/* ---------- cards da aba Clientes ---------- */
+const CLI_CORES = ['#e2c275', '#5fd9a0', '#8fb8ff', '#ff9f7a', '#c79bff', '#6fd6d6'];
+const cliAbertos = new Set();
+let cliFiltro = 'todos', cliBusca = '', cliLupa = false;
+function cliCartao(t, i) {
+  const r = recebido(t), falta = t.total - r, d = diasAte(t.data), pct = t.total ? Math.min(100, Math.round(r / t.total * 100)) : 0;
+  const [selo, tom] = falta <= 0 ? ['Quitado', 'bom'] : d < 0 ? ['Atrasado', 'ruim'] : d === 0 ? ['Hoje', 'hoje'] : d === 1 ? ['Amanhã', 'hoje'] : [`Em ${d} dias`, ''];
+  const cor = CLI_CORES[[...t.cliente].reduce((v, c) => v + c.charCodeAt(0), 0) % CLI_CORES.length];
+  const iniciais = t.cliente.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  return `<div class="card cliente cli ${tom} ${cliAbertos.has(t.id) ? 'aberto' : ''}" data-a="abrirCli" data-id="${esc(t.id)}" data-nome="${esc(t.cliente)}" style="animation-delay:${Math.min(i, 10) * 70}ms">
+    <div class="cli-topo"><span class="cli-bola" style="--c:${cor}">${esc(iniciais)}</span>
+      <div class="cli-quem"><b>${esc(t.cliente)}</b><small>🗓️ ${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data).slice(0, 5)}${t.hora ? ' às ' + t.hora : ''}</small>${t.whats ? `<small>💬 ${esc(foneBR(t.whats))}</small>` : ''}</div>
+      <div class="cli-valor"><b>${brl(falta > 0 ? falta : t.total)}</b><span class="cli-selo">${selo}</span></div></div>
+    <div class="cli-barra"><i style="width:${pct}%"></i></div>
+    <div class="cli-pe"><small>${falta > 0 ? `Recebido ${brl(r)} de ${brl(t.total)}` : 'Tudo pago'}</small>
+      ${falta > 0 ? `<span>${botao('cobrar', t.id, '💬 Lembrar')}${botao('receber', t.id, '✓ Confirmar', 'ok')}</span>` : '<em>toque para ver mais</em>'}</div>
+    <div class="cli-mais"><div>${botao('agendaTrab', t.id, '📅 Agenda')}${botao('editarTrab', t.id, '✏️ Editar')}${botao('apagarTrab', t.id, '🗑️ Cancelar')}</div></div></div>`;
+}
+const cliSemAcento = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Esconde na hora quem não combina, sem redesenhar (o teclado continua aberto).
+function buscarCli(valor) {
+  cliBusca = valor;
+  for (const c of document.querySelectorAll('.cli')) c.hidden = !cliSemAcento(c.dataset.nome).includes(cliSemAcento(valor));
+}
 
 function desenhar() {
   // A cada desenho: a sincronização pode ter trocado os dados.
@@ -1043,6 +1083,21 @@ const acoes = {
     salvar();
   },
   editarTrab: (_, id) => formTrab(achar('trabalhos', id)),
+  abrirCli: (_, id) => {
+    cliAbertos.has(id) ? cliAbertos.delete(id) : cliAbertos.add(id);
+    document.querySelector(`.cli[data-id="${id}"]`).classList.toggle('aberto', cliAbertos.has(id));
+  },
+  filtroCli: v => { cliFiltro = v; desenhar(); },
+  // A lupa abre o campo já pronto para digitar; tocar de novo fecha e mostra todo mundo.
+  lupaCli: () => {
+    const campoBusca = document.querySelector('.cli-busca');
+    if (!campoBusca) return;
+    cliLupa = !cliLupa;
+    campoBusca.hidden = !cliLupa;
+    if (cliLupa) return campoBusca.focus();
+    campoBusca.value = '';
+    buscarCli('');
+  },
   apagarTrab: (_, id) => apagar('trabalhos', id, 'Cliente cancelado. O sinal e os pagamentos saíram junto'),
   receber: (_, id) => {
     const t = achar('trabalhos', id), falta = t.total - recebido(t);

@@ -463,7 +463,7 @@ function agendaDoMes(m) {
     valor: c.pago ? c.pago.valor : c.fatura ? c.valor : valorConta(achar('contas', c.id), c.venc, hoje()),
     estado: c.pago ? 'paga' : c.venc < hoje() ? 'atrasada' : 'aberta',
     pagaEm: !c.pago ? '' : c.pago.data || db.lanc.filter(l => l.tipo === 'fatura' && l.faturaMes === m && cartaoDe(l) === c.cartao).map(l => l.data).sort().at(-1) }));
-  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total, whats: t.whats ? foneBR(t.whats) : '',
+  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total - recebido(t) > 0 ? t.total - recebido(t) : t.total, whats: t.whats ? foneBR(t.whats) : '',
     estado: recebido(t) >= t.total ? 'paga' : t.data < hoje() ? 'atrasada' : 'aberta' }))
     .sort((a, b) => a.hora.localeCompare(b.hora));
   return { contas, clientes };
@@ -471,7 +471,7 @@ function agendaDoMes(m) {
 function doDiaHtml(d) {
   const { contas, clientes } = agendaDoMes(d.slice(0, 7));
   const bloco = (cls, titulo, lista, icone, feito, falta) => lista.length ? `<div class="cal-bloco ${cls}"><h4>${titulo}</h4>${lista.map((x, i) =>
-    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${esc(x.nome)}<small>${[x.hora ? 'às ' + esc(x.hora) : '', x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small>${x.whats ? `<small>💬 ${esc(x.whats)}</small>` : ''}</span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
+    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${x.hora ? esc(x.hora) + ' ' : ''}${esc(x.nome)}<small>${[x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small>${x.whats ? `<small>💬 ${esc(x.whats)}</small>` : ''}</span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
   const nome = new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0];
   const html = bloco('contas', '🧾 Contas a pagar', contas.filter(c => c.dia === d), c => c.icone, '✓ paga', 'atrasada') + bloco('clientes', '👤 Clientes', clientes.filter(c => c.dia === d), () => '🗓️', '✓ recebido', 'falta receber');
   return `<div class="cal-data"><b>${Number(d.slice(8))}</b><span>${nome}<small>${d === hoje() ? 'hoje' : emQuanto(d)}</small></span></div>${html || '<p class="cal-nada">Nada marcado nesse dia.</p>'}`;
@@ -493,10 +493,10 @@ function calendario() {
     return `<button type="button" class="${classes}" style="animation-delay:${i * 12}ms" data-a="diaAgenda" data-v="${d}" aria-label="Dia ${i + 1}: ${c.length} conta(s), ${k.length} cliente(s)">${i + 1}<span>${estado === 'paga' ? '✓' : [['c', c], ['k', k]].map(([cls, l]) => (l.some(x => x.estado !== 'paga') ? `<i class="${cls}"></i>` : '') + (l.some(x => x.estado === 'paga') ? `<i class="${cls} ok"></i>` : '')).join('')}</span></button>`;
   }).join('');
   const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  return `<div class="card calendario"><div class="cal-topo"><b>${nomeMes(mes).split(' ')[0]}</b><small>${a} · ${conta(contas.length, 'conta', 'contas')} · ${conta(contas.filter(x => x.estado === 'paga').length, 'paga', 'pagas')} · ${conta(clientes.length, 'cliente', 'clientes')}</small></div>
+  return `<div class="card calendario"><div class="cal-topo"><div class="cal-mes"><button type="button" data-a="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes).split(' ')[0]}</b><button type="button" data-a="mes" data-v="1" aria-label="Próximo mês">›</button></div><small>${a} · ${conta(contas.length, 'conta', 'contas')} · ${conta(contas.filter(x => x.estado === 'paga').length, 'paga', 'pagas')} · ${conta(clientes.length, 'cliente', 'clientes')}</small></div>
     <div class="dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vazios)}${celulas}</div>
     <div class="cal-legenda"><span><i class="c"></i>Conta a pagar</span><span><i class="k"></i>Cliente</span><span><i class="p"></i>Paga ou recebida</span><span><i class="a"></i>Atrasada</span></div>
-    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div></div>`;
+    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div>${window.SO_CALENDARIO ? '' : botao('baixarCalendario', '', '📲 Baixar só o calendário', 'zap')}</div>`;
 }
 // Troca só a lista do dia, para a tela não pular.
 acoes.diaAgenda = d => {
@@ -522,6 +522,21 @@ telas.inicio = () => {
 const contasSemNovas = telas.contas;
 telas.contas = () => botao('boleto', '', '📷 Ler código de barras', 'zap') + contasSemNovas();
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
+
+/* ---------- calendário à parte (calendario.html) ---------- */
+// Dentro do app instalado, o Android precisa abrir no Chrome para poder instalar o segundo ícone.
+acoes.baixarCalendario = () => {
+  const url = new URL('calendario.html', location.href);
+  if (noNavegador()) return void (location.href = url.href);
+  if (/android/i.test(navigator.userAgent)) return void (location.href = `intent://${url.host}${url.pathname}#Intent;scheme=https;package=com.android.chrome;end`);
+  if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) return void window.open(url.href, '_blank');
+  janela('Baixar o calendário', `<p>Abra o <b>Safari</b> neste endereço:</p><p><b>${esc(url.host + url.pathname)}</b></p><p>Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>.</p>`);
+};
+// Uma tela só: o calendário e, logo abaixo, tudo o que a aba Clientes faz.
+if (window.SO_CALENDARIO) {
+  telas.calendario = () => (noNavegador() ? cartaoInstalar(false).replace('Instalar o app', 'Instalar o calendário') : '') + calendario() + telas.clientes();
+  aba = 'calendario';
+}
 
 desenhar();
 

@@ -346,7 +346,9 @@ const num = c => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
 const itensAbertos = new Set();
 // Compra lançada pela nota: a setinha mostra o que veio nela.
 const seta = l => l.itens?.length ? `<button type="button" class="seta" data-a="verItens" data-id="${esc(l.id)}" aria-label="Ver itens da nota">${itensAbertos.has(l.id) ? '▾' : '▸'}</button> ` : '';
-const linhasItens = l => itensAbertos.has(l.id) ? (l.itens || []).map(i => `<tr class="do-item"><td></td><td class="item">${esc(i.nome)}</td>${aba === 'lanc' ? '' : '<td></td>'}<td class="n">${i.valor ? brl(i.valor) : ''}</td>${aba === 'lanc' ? '' : '<td></td>'}</tr>`).join('') : '';
+// Saída na Movimentação leva o sinal de menos (zero fica sem).
+const menos = v => (v > 0 ? '-' : '') + brl(v);
+const linhasItens = l => itensAbertos.has(l.id) ? (l.itens || []).map(i => `<tr class="do-item"><td></td><td class="item">${esc(i.nome)}</td>${aba === 'lanc' ? '' : '<td></td>'}<td class="n ${aba === 'lanc' ? 'neg' : ''}">${i.valor ? (aba === 'lanc' ? menos : brl)(i.valor) : ''}</td>${aba === 'lanc' ? '' : '<td></td>'}</tr>`).join('') : '';
 function planilha(lista, total = saidas(lista)) {
   // Só no Extrato: lixeira em cada linha, para apagar sem abrir o lançamento.
   const lixo = aba === 'lanc';
@@ -358,11 +360,11 @@ function planilha(lista, total = saidas(lista)) {
       <td>${dataBR(l.data).slice(0, 5)}</td>
       <td class="item">${seta(l)}${esc(l.desc || l.cat)}<small>${l.area ? AREAS[l.area] + ' · ' : ''}${meio}${aEntrar(l) ? ' · ainda não caiu' : ''}</small></td>
       ${lixo ? '' : `<td>${l.parcelas ? l.parcela + '/' + l.parcelas : l.fixoId ? 'Fixo' : ''}</td>`}
-      <td class="n ${ent ? 'pos' : ''}">${ent ? '+' : ''}${brl(l.valor)}</td>
+      <td class="n ${ent ? 'pos' : lixo ? 'neg' : ''}">${ent ? '+' + brl(l.valor) : (lixo ? menos : brl)(l.valor)}</td>
       ${lixo ? '' : `<td class="n">${l.parcelas ? brl(soma(grupo) + l.antes) : ''}</td>`}${lixo ? `<td class="lixo"><button data-a="apagarLanc" data-id="${esc(l.id)}" title="Apagar" aria-label="Apagar">🗑️</button></td>` : ''}</tr>` + (lixo ? linhasItens(l).replaceAll('</tr>', '<td></td></tr>') : linhasItens(l));
   }).join('');
   return `<table class="planilha"><thead><tr><th>Data</th><th>Gasto</th>${lixo ? '' : '<th>Parc.</th>'}<th class="n">Valor</th>${lixo ? '<th></th>' : '<th class="n">Total</th>'}</tr></thead>
-    <tbody>${linhas}</tbody><tfoot><tr><td colspan="${lixo ? 2 : 3}">Soma dos gastos</td><td class="n">${brl(total)}</td><td></td></tr></tfoot></table>
+    <tbody>${linhas}</tbody><tfoot><tr><td colspan="${lixo ? 2 : 3}">Soma dos gastos</td><td class="n ${lixo ? 'neg' : ''}">${(lixo ? menos : brl)(total)}</td><td></td></tr></tfoot></table>
     <small>Toque numa linha para editar ou apagar.</small>`;
 }
 

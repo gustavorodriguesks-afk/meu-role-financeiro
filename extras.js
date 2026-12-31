@@ -55,10 +55,16 @@ telas.cartao = () => trocaExtrato() + telaCartao() + botoesRelatorio();
 /* ---------- Contas: acerto da conta dividida ---------- */
 // Abre o WhatsApp com a mensagem pronta; quem envia escolhe o contato.
 // Com número salvo, abre direto a conversa da pessoa (sem DDI, assume o 55 do Brasil).
-const zap = (texto, numero = '') => {
-  let n = numero.replace(/\D/g, '').replace(/^0+/, '');
-  if ((n.length === 10 || n.length === 11) && !numero.trim().startsWith('+')) n = '55' + n;
-  window.open(`https://wa.me/${n}?text=` + encodeURIComponent(texto), '_blank', 'noopener');
+const numeroZap = (numero = '') => {
+  const n = numero.replace(/\D/g, '').replace(/^0+/, '');
+  return (n.length === 10 || n.length === 11) && !numero.trim().startsWith('+') ? '55' + n : n;
+};
+const zap = (texto, numero) => window.open(`https://wa.me/${numeroZap(numero)}?text=` + encodeURIComponent(texto), '_blank', 'noopener');
+// No celular dá para escolher o app: no Android pelo pacote, no iPhone pelo endereço de cada um.
+const linkZap = (texto, numero, negocio, aparelho = navigator.userAgent) => {
+  const n = numeroZap(numero), busca = (n ? `phone=${n}&` : '') + 'text=' + encodeURIComponent(texto);
+  if (/android/i.test(aparelho)) return `intent://send?${busca}#Intent;scheme=whatsapp;package=com.whatsapp${negocio ? '.w4b' : ''};end`;
+  return `whatsapp${negocio ? '-smb' : ''}://send?${busca}`;
 };
 acoes.acerto = () => {
   const lista = contasDoMes(mesContas).filter(c => c.outra);
@@ -81,10 +87,21 @@ telas.contas = () => {
 };
 
 /* ---------- Clientes: cobrar ---------- */
+const textoLembrete = t => `Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`;
 acoes.cobrar = (_, id) => {
   const t = achar('trabalhos', id);
-  zap(`Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`, t.whats);
+  if (!/android|iphone|ipad/i.test(navigator.userAgent)) return zap(textoLembrete(t), t.whats);
+  $('#form').innerHTML = `<h3 tabindex="-1" autofocus>Abrir em qual WhatsApp?</h3><div class="acoes">${botao('zapNegocio', id, 'WhatsApp Business', 'ok')}${botao('zapPessoal', id, 'WhatsApp')}</div><div class="acoes"><button type="button" data-a="fechar">Cancelar</button></div>`;
+  $('#form').onsubmit = e => e.preventDefault();
+  $('#modal').showModal();
 };
+const abrirZap = (id, negocio) => {
+  const t = achar('trabalhos', id);
+  $('#modal').close();
+  location.href = linkZap(textoLembrete(t), t.whats, negocio);
+};
+acoes.zapNegocio = (_, id) => abrirZap(id, true);
+acoes.zapPessoal = (_, id) => abrirZap(id, false);
 const telaClientes = telas.clientes;
 telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)"><i>✓<\/i>Confirmar<\/button>/g,
   (tudo, id) => tudo + botao('cobrar', id, '<i>💬</i>Lembrar'));

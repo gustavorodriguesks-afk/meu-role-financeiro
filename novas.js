@@ -1,6 +1,6 @@
 'use strict';
 /* Ferramentas do dia a dia: voz, comprovante de Pix, saque e depósito, simulação, próximos meses,
-   dinheiro guardado, assinaturas, busca geral, alerta de exagero, resumo do mês e lucro do trabalho. */
+   dinheiro guardado, assinaturas, busca geral, alerta de exagero e resumo do mês. */
 
 const mesHoje = () => hoje().slice(0, 7);
 const maisMeses = (m, n) => somaMes(m + '-01', n).slice(0, 7);
@@ -151,14 +151,13 @@ function terminaEm(m) {
   return [...contas, ...compras];
 }
 acoes.proximos = () => {
-  const linhas = Array.from({ length: 6 }, (_, i) => maisMeses(mesHoje(), i)).map(m => {
-    const c = contasAPagar(m), f = cartoesAPagar(m), fim = terminaEm(m);
-    return linhaInfo(nomeCurto(m), brl(c + f), `contas ${brl(c)} · cartão ${brl(f)}${fim.length ? `<br>Termina: ${fim.map(esc).join(', ')}` : ''}`);
-  });
+  const meses = Array.from({ length: 6 }, (_, i) => maisMeses(mesHoje(), i)).map(m => ({ m, c: contasAPagar(m), f: cartoesAPagar(m), fim: terminaEm(m) }));
+  const maior = Math.max(1, ...meses.map(x => x.c + x.f));
+  const linhas = meses.map(({ m, c, f, fim }) => linhaInfo(nomeCurto(m), brl(c + f), `contas ${brl(c)} · cartão ${brl(f)}${fim.length ? `<br>Termina: ${fim.map(esc).join(', ')}` : ''}`) + barra(c + f, maior));
   janela('📅 Próximos meses', `<p class="fraco">O que já está marcado para pagar, sem contar os gastos do dia a dia.</p>${linhas.join('')}`);
 };
 
-/* ---------- posso comprar? ---------- */
+/* ---------- simular compra ---------- */
 // Média dos últimos 3 meses fechados que tiveram movimento.
 // Cada mês: a parcela nova, mais os cartões e as contas fixas. Sem saldo, previsão de ganho ou conta avulsa.
 function simular(parcela, vezes, noCartao) {
@@ -172,7 +171,7 @@ function simular(parcela, vezes, noCartao) {
   });
 }
 acoes.posso = () => {
-  janela('🤔 Posso comprar?', dinheiro('valor', 'Preço à vista') + campo('vezes', 'Em quantas vezes', '', 'type="number" min="1" max="48" placeholder="1"') +
+  janela('🤔 Simular compra', dinheiro('valor', 'Preço à vista') + campo('vezes', 'Em quantas vezes', '', 'type="number" min="1" max="48" placeholder="1"') +
     campo('parcela', 'Valor de cada parcela (se tiver juros)', '', 'inputmode="decimal" placeholder="deixe vazio se for sem juros"') +
     '<label class="marca"><input type="checkbox" name="cartao" checked> No cartão</label><div id="simulacao"></div>');
   const f = $('#form');
@@ -219,7 +218,7 @@ function assinaturas() {
 }
 acoes.assinaturas = () => {
   const l = assinaturas(), total = soma(l);
-  janela('📺 Assinaturas', l.length ? `<div class="aviso"><div><b>${brl(total)} por mês</b><small>${brl(total * 12)} por ano</small></div></div>
+  janela('📺 Assinaturas', l.length ? `<div class="resultado"><strong>${brl(total)}</strong><small>por mês · ${brl(total * 12)} por ano</small></div>
     ${l.map(a => linhaInfo(esc(a.nome), brl(a.valor), `${a.onde} · ${brl(a.valor * 12)} por ano`)).join('')}`
     : nada('Nenhuma ainda. Entram aqui os gastos fixos do cartão e as contas de streaming, academia, nuvem e planos.'));
 };
@@ -231,8 +230,10 @@ acoes.buscarTudo = () => {
   f.oninput = () => {
     const t = semAcento(f.elements.termo.value.trim());
     if (t.length < 2) return void ($('#achados').innerHTML = '');
-    const l = db.lanc.filter(x => !x.troca && x.data <= hoje() && semAcento(`${x.desc || ''} ${x.cat || ''}`).includes(t)).sort((a, b) => b.data.localeCompare(a.data));
-    $('#achados').innerHTML = l.length ? linhaInfo(`<b>${l.length} lançamento(s)</b>`, brl(soma(l))) +
+    const l = db.lanc.filter(x => !x.troca && x.data <= hoje() && !aEntrar(x) && semAcento(`${x.desc || ''} ${x.cat || ''}`).includes(t)).sort((a, b) => b.data.localeCompare(a.data));
+    $('#achados').innerHTML = l.length ? `<p class="fraco">${l.length} ${l.length === 1 ? 'lançamento' : 'lançamentos'}</p>` +
+      (l.some(x => x.tipo === 'entrada') ? linhaInfo('<b>Entrou</b>', brl(soma(tipoDe(l, 'entrada'))), '', 'pos') : '') +
+      (l.some(x => x.tipo !== 'entrada') ? linhaInfo('<b>Saiu</b>', brl(soma(l.filter(x => x.tipo !== 'entrada'))), '', 'neg') : '') +
       l.slice(0, 60).map(x => linhaInfo(esc(x.desc || x.cat), brl(x.valor), `${dataBR(x.data)} · ${x.tipo === 'entrada' ? 'entrada' : esc(x.cat || '')}`, x.tipo === 'entrada' ? 'pos' : '')).join('')
       : nada('Nada encontrado.');
   };
@@ -252,12 +253,12 @@ const alertaExagero = () => exageros(mes).slice(0, 2).map(x =>
 
 /* ---------- resumo do mês ---------- */
 function resumoDoMes(m) {
-  const l = doMes(m).filter(x => x.data <= hoje()), ant = doMes(maisMeses(m, -1));
-  const ent = soma(tipoDe(l, 'entrada')), sai = saidas(l), top = Object.entries(porCategoria(l)).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const l = doMes(m).filter(x => !aEntrar(x)), ant = doMes(maisMeses(m, -1));
+  const ent = soma(tipoDe(l, 'entrada')), sai = saidas(l), top = Object.entries(gastosDe(l).reduce((c, x) => (c[x.cat] = (c[x.cat] || 0) + x.valor, c), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const comparar = (v, p) => p ? `${v >= p ? '▲' : '▼'} ${Math.abs(Math.round((v - p) / p * 100))}% sobre o mês anterior` : '';
-  janela('📊 Resumo de ' + nomeCurto(m), linhaInfo('Entrou', brl(ent), comparar(ent, soma(tipoDe(ant, 'entrada'))), 'pos') +
-    linhaInfo('Saiu', brl(sai), comparar(sai, saidas(ant)), 'neg') + linhaInfo('<b>Resultado</b>', brl(ent - sai), '', ent < sai ? 'neg' : 'pos') +
-    (top.length ? '<h4>Onde você mais gastou</h4>' + top.map(([c, v]) => linhaInfo(esc(c), brl(v))).join('') : ''));
+  janela('📊 Resumo de ' + nomeCurto(m), `<div class="resultado ${ent < sai ? 'ruim' : ''}"><strong>${ent > sai ? '+' : ''}${brl(ent - sai)}</strong><small>Resultado do mês</small></div>` +
+    linhaInfo('Entrou', brl(ent), comparar(ent, soma(tipoDe(ant, 'entrada'))), 'pos') + linhaInfo('Saiu', brl(sai), comparar(sai, saidas(ant)), 'neg') +
+    (top.length ? '<h4>Onde você mais gastou</h4>' + top.map(([c, v]) => linhaInfo(esc(c), brl(v)) + barra(v, top[0][1])).join('') : ''));
 }
 acoes.resumoMes = () => resumoDoMes(mes);
 const finalizarOriginal = acoes.finalizarMes;
@@ -269,17 +270,10 @@ acoes.finalizarMes = () => {
 
 /* ---------- os gastos de uma categoria ---------- */
 acoes.verCategoria = cat => {
-  // Mesma regra do gráfico: parcela de financiamento fica de fora.
-  const l = tipoDe(doMes(mes), 'saida').filter(x => x.cat === cat && !(x.contaId && achar('contas', x.contaId)?.fim)).sort((a, b) => b.data.localeCompare(a.data));
+  // Mesma regra do gráfico.
+  const l = gastosDe(doMes(mes)).filter(x => x.cat === cat).sort((a, b) => b.data.localeCompare(a.data));
   janela(esc(cat), l.map(x => linhaInfo(esc(x.desc || x.cat), brl(x.valor), dataBR(x.data) + (x.parcelas ? ` · ${x.parcela}/${x.parcelas}` : ''))).join('') + linhaInfo('<b>Total</b>', brl(soma(l))));
 };
-
-/* ---------- lucro do trabalho ---------- */
-function lucroTrabalho(m) {
-  const l = doMes(m).filter(x => x.area === 'estudio' && x.data <= hoje());
-  const ent = soma(tipoDe(l, 'entrada')), gasto = soma(tipoDe(l, 'saida'));
-  return `<div class="card">${linhaInfo('<b>Lucro do trabalho</b>', brl(ent - gasto), `${nomeCurto(m)}: recebeu ${brl(ent)} e gastou ${brl(gasto)} em ${esc(AREAS.estudio)}`, ent < gasto ? 'neg' : 'pos')}</div>`;
-}
 
 /* ---------- código de barras de boleto e conta ---------- */
 const BANCOS = { '001': 'Banco do Brasil', '033': 'Santander', '077': 'Inter', '104': 'Caixa', '237': 'Bradesco', '260': 'Nubank', '336': 'C6', '341': 'Itaú', '422': 'Safra', '748': 'Sicredi', '756': 'Sicoob' };
@@ -401,19 +395,68 @@ acoes.boleto = async () => {
 /* ---------- nas telas ---------- */
 const FERRAMENTAS = [
   ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas']]],
-  ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva'], ['salario', '💼', 'Meu salário', 'Valor e dia']]],
+  ['Decidir melhor', [['posso', '🤔', 'Simular compra', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva'], ['salario', '💼', 'Meu salário', 'Valor e dia']]],
   ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela'], ['historicoTroca', '🔁', 'Saques', 'E depósitos, com data']]]
 ];
+/* ---------- calendário: contas a pagar e clientes marcados, no mês do alto da tela ---------- */
+let diaEscolhido = '';
+function agendaDoMes(m) {
+  const contas = [...faturasDoMes(m), ...contasDoMes(m)].map(c => ({ dia: c.venc, nome: c.nome, icone: c.fatura ? '💳' : iconeDe(c),
+    valor: c.pago ? c.pago.valor : c.fatura ? c.valor : valorConta(achar('contas', c.id), c.venc, hoje()),
+    estado: c.pago ? 'paga' : c.venc < hoje() ? 'atrasada' : 'aberta',
+    pagaEm: !c.pago ? '' : c.pago.data || db.lanc.filter(l => l.tipo === 'fatura' && l.faturaMes === m && cartaoDe(l) === c.cartao).map(l => l.data).sort().at(-1) }));
+  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total,
+    estado: recebido(t) >= t.total ? 'paga' : t.data < hoje() ? 'atrasada' : 'aberta' }))
+    .sort((a, b) => a.hora.localeCompare(b.hora));
+  return { contas, clientes };
+}
+function doDiaHtml(d) {
+  const { contas, clientes } = agendaDoMes(d.slice(0, 7));
+  const bloco = (cls, titulo, lista, icone, feito, falta) => lista.length ? `<div class="cal-bloco ${cls}"><h4>${titulo}</h4>${lista.map((x, i) =>
+    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${esc(x.nome)}<small>${[x.hora ? 'às ' + esc(x.hora) : '', x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small></span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
+  const nome = new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0];
+  const html = bloco('contas', '🧾 Contas a pagar', contas.filter(c => c.dia === d), c => c.icone, '✓ paga', 'atrasada') + bloco('clientes', '👤 Clientes', clientes.filter(c => c.dia === d), () => '🗓️', '✓ recebido', 'falta receber');
+  return `<div class="cal-data"><b>${Number(d.slice(8))}</b><span>${nome}<small>${d === hoje() ? 'hoje' : emQuanto(d)}</small></span></div>${html || '<p class="cal-nada">Nada marcado nesse dia.</p>'}`;
+}
+function calendario() {
+  const { contas, clientes } = agendaDoMes(mes), todos = [...contas, ...clientes];
+  const [a, m] = mes.split('-').map(Number);
+  const vazios = new Date(a, m - 1, 1).getDay(), dias = new Date(a, m, 0).getDate();
+  // Abre em hoje, no próximo dia marcado ou no dia 1.
+  if (!diaEscolhido.startsWith(mes)) {
+    const marcados = todos.map(x => x.dia).sort();
+    diaEscolhido = marcados.find(v => v >= hoje()) || marcados[0] || (hoje().startsWith(mes) ? hoje() : mes + '-01');
+  }
+  const celulas = Array.from({ length: dias }, (_, i) => {
+    const d = `${mes}-${String(i + 1).padStart(2, '0')}`, c = contas.filter(x => x.dia === d), k = clientes.filter(x => x.dia === d);
+    // Verde quando tudo do dia foi pago ou recebido; vermelho se algo passou do dia.
+    const doDia = [...c, ...k], estado = !doDia.length ? '' : doDia.every(x => x.estado === 'paga') ? 'paga' : doDia.some(x => x.estado === 'atrasada') ? 'atrasada' : '';
+    const classes = [c.length ? 'tem-conta' : '', k.length ? 'tem-cliente' : '', estado, d === hoje() ? 'hoje' : '', d === diaEscolhido ? 'escolhido' : ''].join(' ');
+    return `<button type="button" class="${classes}" style="animation-delay:${i * 12}ms" data-a="diaAgenda" data-v="${d}" aria-label="Dia ${i + 1}: ${c.length} conta(s), ${k.length} cliente(s)">${i + 1}<span>${estado === 'paga' ? '✓' : [['c', c], ['k', k]].map(([cls, l]) => (l.some(x => x.estado !== 'paga') ? `<i class="${cls}"></i>` : '') + (l.some(x => x.estado === 'paga') ? `<i class="${cls} ok"></i>` : '')).join('')}</span></button>`;
+  }).join('');
+  const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  return `<div class="card calendario"><div class="cal-topo"><b>${nomeMes(mes).split(' ')[0]}</b><small>${a} · ${conta(contas.length, 'conta', 'contas')} · ${conta(contas.filter(x => x.estado === 'paga').length, 'paga', 'pagas')} · ${conta(clientes.length, 'cliente', 'clientes')}</small></div>
+    <div class="dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vazios)}${celulas}</div>
+    <div class="cal-legenda"><span><i class="c"></i>Conta a pagar</span><span><i class="k"></i>Cliente</span><span><i class="p"></i>Paga ou recebida</span><span><i class="a"></i>Atrasada</span></div>
+    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div></div>`;
+}
+// Troca só a lista do dia, para a tela não pular.
+acoes.diaAgenda = d => {
+  diaEscolhido = d;
+  document.querySelectorAll('.calendario .dias button').forEach(b => b.classList.toggle('escolhido', b.dataset.v === d));
+  $('#doDia').innerHTML = doDiaHtml(d);
+};
+
 // A aba fica antes de Ajustes.
 const ajustesNome = ABAS.ajustes, ajustesIcone = ICONES.ajustes;
 delete ABAS.ajustes;
 delete ICONES.ajustes;
 Object.assign(ABAS, { ferramentas: 'Ferramentas', ajustes: ajustesNome });
 Object.assign(ICONES, { ferramentas: '🧰', ajustes: ajustesIcone });
-telas.ferramentas = () => FERRAMENTAS.map(([titulo, itens]) => `<h2>${titulo}</h2><div class="ferramentas">${itens.filter(([a]) => a !== 'voz' || Fala)
+telas.ferramentas = () => calendario() + FERRAMENTAS.map(([titulo, itens]) => `<h2>${titulo}</h2><div class="ferramentas">${itens.filter(([a]) => a !== 'voz' || Fala)
   .map(([a, e, t, sobre]) => botao(a, '', `<span class="emoji">${e}</span><b>${t}</b><small>${sobre}</small>`)).join('')}</div>`).join('');
 
-const inicioSemNovas = telas.inicio, extratoSemNovas = telas.lanc, clientesSemNovas = telas.clientes;
+const inicioSemNovas = telas.inicio, extratoSemNovas = telas.lanc;
 telas.inicio = () => {
   const html = inicioSemNovas(), corte = html.indexOf('<div class="duo">');
   return html.slice(0, corte) + (mes === mesAtivo() ? alertaExagero() : '') + html.slice(corte);
@@ -421,7 +464,6 @@ telas.inicio = () => {
 const contasSemNovas = telas.contas;
 telas.contas = () => botao('boleto', '', '📷 Ler código de barras', 'zap') + contasSemNovas();
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
-telas.clientes = () => lucroTrabalho(mesHoje()) + clientesSemNovas();
 
 desenhar();
 
@@ -442,6 +484,10 @@ function cardSalario() {
     return `<div class="card salario"><div class="linha"><span>💼 Salário<small class="${d < 0 ? 'neg' : ''}">${d > 0 ? 'previsto para ' + dataBR(x.data).slice(0, 5) : d === 0 ? 'é hoje' : 'era dia ' + dataBR(x.data).slice(0, 5)}</small></span>
       <b class="valor">${brl(x.valor)}</b><button type="button" class="ok" data-a="recebiSalario" data-id="${esc(x.id)}">Recebi</button></div></div>`;
   }).join('');
+  return '';
+}
+// Convite para quem ainda não cadastrou: fica no alto, abaixo do aviso de instalar.
+function conviteSalario() {
   if (regraSalario() || localStorage.getItem('meucaixa.semSalario')) return '';
   return `<div class="card salario"><div class="linha"><span>💼 Recebe salário?<small>Cadastre e ele entra na previsão</small></span>
     <button type="button" class="ok" data-a="salario">Cadastrar</button><button type="button" data-a="semSalario" aria-label="Não mostrar">✕</button></div></div>`;
@@ -474,5 +520,78 @@ acoes.recebiSalario = (_, id) => {
     if (valorOk(valor)) return valorOk(valor);
     if (d.data > hoje() && d.data !== dataAberta(hoje())) return 'Esse dia ainda não chegou.';
     Object.assign(x, { mesRef: mesDoSalario(x), valor, meio: d.meio, data: dataAberta(d.data), recebido: true });
+  });
+};
+
+/* ---------- avisos (o sino ao lado da saudação) ---------- */
+const TIPOS_AVISO = [['contas', 'Contas a pagar'], ['faturas', 'Fatura do cartão'], ['salario', 'Salário para confirmar'], ['clientes', 'Clientes'], ['saldo', 'Saldo que não cobre'], ['mes', 'Finalizar o mês']];
+var ICONE_AVISO = { contas: '🧾', faturas: '💳', salario: '💼', clientes: '👤', saldo: '⚠️', mes: '📅' };
+function avisosDesligados() { return (localStorage.getItem('meucaixa.semAvisos') || '').split(','); }
+var faltaNoSaldo = 0;
+
+// Cada aviso: tipo, se é urgente, texto, detalhe, valor e a aba que resolve.
+function listaAvisos() {
+  const lista = [], h = hoje(), esteMes = h.slice(0, 7), prazo = diasAviso(), inicioUso = (db.saldosAplicados || h).slice(0, 7);
+  const outroMes = n => somaMes(esteMes + '-01', n).slice(0, 7);
+  const add = (tipo, ruim, titulo, detalhe, valor, aba, ordem) => lista.push({ tipo, ruim, titulo, detalhe, valor, aba, ordem });
+  const vencimento = (tipo, nome, venc, valor) => {
+    const n = diasAte(venc);
+    if (n > prazo) return;
+    add(tipo, n < 0, nome, n < 0 ? 'atrasada ' + emQuanto(venc) : 'vence ' + emQuanto(venc), valor, 'contas', venc);
+  };
+  pendentesAnteriores().forEach(x => vencimento(x.fatura ? 'faturas' : 'contas', x.nome, x.venc, x.valor));
+  [mesAtivo(), proximoMes(mesAtivo())].forEach(m => {
+    contasDoMes(m).filter(c => !c.pago && !c.outra).forEach(c => vencimento('contas', c.nome, c.venc, valorConta(achar('contas', c.id), c.venc, h)));
+    CARTOES.forEach(n => { const v = faturaAberta(m, n); if (v) vencimento('faturas', 'Fatura ' + n, `${m}-${String(VENCE).padStart(2, '0')}`, v); });
+  });
+  const fecha = `${esteMes}-${String(FECHA).padStart(2, '0')}`, paraFechar = diasAte(fecha);
+  if (paraFechar === 0 || paraFechar === 1) CARTOES.forEach(n => {
+    const v = soma(doCartao(esteMes, n));
+    if (v) add('faturas', false, 'Fatura ' + n, 'fecha ' + emQuanto(fecha), v, 'contas', fecha);
+  });
+  db.lanc.filter(x => x.salario && !x.recebido && x.data <= h).forEach(x => add('salario', false, 'Salário', 'confirme se caiu', x.valor, 'inicio', x.data));
+  db.trabalhos.forEach(t => {
+    const falta = t.total - recebido(t), n = diasAte(t.data);
+    if (falta > 0 && n <= 1) add('clientes', false, t.cliente, n === 1 ? 'agendado para amanhã' : n === 0 ? 'agendado para hoje' : 'ainda não pagou tudo', falta, 'clientes', t.data);
+  });
+  if (faltaNoSaldo < 0) add('saldo', true, 'O saldo não cobre o mês', 'falta para pagar tudo', -faltaNoSaldo, 'inicio', h);
+  const passado = outroMes(-1);
+  if (passado >= inicioUso && !db.fechados[passado]) add('mes', false, `Finalize ${nomeMes(passado).split(' ')[0]}`, 'o mês já acabou', null, 'inicio', h);
+  const fora = avisosDesligados();
+  return lista.filter(a => !fora.includes(a.tipo)).sort((a, b) => b.ruim - a.ruim || (a.tipo === 'clientes') - (b.tipo === 'clientes') || a.ordem.localeCompare(b.ordem));
+}
+
+// O sino fica no alto, ao lado do botão de voltar ao mês atual, em todas as abas.
+function anotaSaldo(resto) { faltaNoSaldo = Math.min(0, resto); }
+function pintaSino() {
+  let botaoSino = $('.topo .sino');
+  if (!botaoSino) {
+    botaoSino = Object.assign(document.createElement('button'), { type: 'button', className: 'sino' });
+    botaoSino.dataset.a = 'verAvisos';
+    $('.topo .mes [data-a=mesAtual]').before(botaoSino);
+  }
+  const n = listaAvisos().length;
+  // Número no ícone do app, nos aparelhos que permitem.
+  (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {});
+  botaoSino.setAttribute('aria-label', n ? n + (n > 1 ? ' avisos' : ' aviso') : 'Sem avisos');
+  botaoSino.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}`;
+}
+
+acoes.verAvisos = () => {
+  const lista = listaAvisos(), f = $('#form');
+  f.oninput = null;
+  f.onsubmit = e => e.preventDefault();
+  f.innerHTML = `<h3 tabindex="-1" autofocus>Avisos</h3><div class="lista-avisos">${lista.map((a, i) => `<button type="button" class="${a.ruim ? 'ruim' : ''}" data-a="irAviso" data-v="${a.aba}" style="animation-delay:${i * 50}ms">
+    <em>${ICONE_AVISO[a.tipo]}</em><span>${esc(a.titulo)}<small>${a.detalhe}</small></span>${a.valor == null ? '' : `<b>${a.tipo === 'saldo' ? saldoBR(a.valor) : brl(a.valor)}</b>`}</button>`).join('') || '<p>Nada para avisar agora. 👍</p>'}</div>
+    <div class="acoes"><button type="button" data-a="escolherAvisos">O que avisar</button><button type="button" class="ok" data-a="fechar">Fechar</button></div>`;
+  $('#modal').showModal();
+};
+acoes.irAviso = aba => { $('#modal').close(); acoes.aba(aba); };
+acoes.escolherAvisos = () => {
+  const fora = avisosDesligados();
+  $('#modal').close();
+  abrir('O que avisar', TIPOS_AVISO.map(([k, nome]) => `<label class="marca"><input type="checkbox" name="${k}" ${fora.includes(k) ? '' : 'checked'}> <span>${nome}</span></label>`).join(''), d => {
+    localStorage.setItem('meucaixa.semAvisos', TIPOS_AVISO.map(x => x[0]).filter(k => !d[k]).join(','));
+    desenhar();
   });
 };

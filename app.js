@@ -53,7 +53,7 @@ const paraCampo = c => c ? (c / 100).toFixed(2).replace('.', ',') : '';
 
 let db = vazio();
 try { db = { ...vazio(), ...JSON.parse(localStorage.getItem(CHAVE) || '{}') }; }
-catch { alert('Não consegui ler os dados salvos. Restaure um backup no fim da aba Início.'); }
+catch { alert('Não consegui ler os dados salvos. Restaure um backup em Ajustes.'); }
 let aba = 'inicio', mes = hoje().slice(0, 7);
 // Movimentação ou Cartão: o botão Extrato volta para a opção em que você estava.
 let extrato = localStorage.getItem('meucaixa.extrato') === 'cartao' ? 'cartao' : 'lanc';
@@ -142,6 +142,8 @@ const comprasCartao = m => db.lanc.filter(l => l.meio === 'cartao' && faturaDe(l
 const doCartao = (m, nome) => comprasCartao(m).filter(x => cartaoDe(x) === nome);
 const faturaPaga = (m, nome) => soma(db.lanc.filter(l => l.tipo === 'fatura' && l.faturaMes === m && cartaoDe(l) === nome));
 const faturaAberta = (m, nome) => Math.max(0, soma(doCartao(m, nome)) - faturaPaga(m, nome));
+// Gasto de categoria: parcela de financiamento e conta paga por outra pessoa não entram.
+const gastosDe = l => tipoDe(l, 'saida').filter(x => { const c = x.contaId && achar('contas', x.contaId); return !c?.fim && !c?.outra; });
 const AJUSTE = { digital: 'inicial', fisico: 'inicialFisico' };
 const movimento = meio => saldoAte(db.lanc.filter(l => meioDe(l) === meio));
 const saldoDe = meio => movimento(meio) + (db[AJUSTE[meio]] || 0);
@@ -166,9 +168,20 @@ function fimDoMes(m, meio) {
 // Compra no cartão fica na data dela, que é o que decide a fatura.
 const dataAberta = data => db.fechados[data.slice(0, 7)] ? (mesAtivo() === hoje().slice(0, 7) ? hoje() : mesAtivo() + '-01') : data;
 const nomeMes = m => new Date(m + '-01T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+// Mês em que o item foi anotado, tirado do próprio id. Vazio quando não dá para saber.
+const anotadoEm = id => { const t = parseInt(String(id).slice(0, -6), 36); return t > 1.6e12 && t < 2.5e12 ? iso(new Date(t)).slice(0, 7) : ''; };
+// Contas suas e faturas de meses anteriores que ficaram sem pagar (até um ano).
+// Só vale o que já estava anotado naquele mês: cadastrar um financiamento antigo não cria dívida para trás.
+function pendentesAnteriores() {
+  const atual = mesAtivo();
+  return Array.from({ length: 12 }, (_, i) => somaMes(atual + '-01', i - 12).slice(0, 7)).flatMap(m => [
+    ...contasDoMes(m).filter(c => !c.pago && !c.outra && (!c.repete || anotadoEm(c.id) <= m)).map(c => ({ ...c, mesRef: m, valor: valorConta(c, c.venc, hoje()) })),
+    ...faturasDoMes(m).filter(f => !f.pago && doCartao(m, f.cartao).some(l => anotadoEm(l.id) <= m))
+  ]);
+}
 function contasAbertas() {
   const atual = mesAtivo();
-  return contasDoMes(atual).filter(c => !c.pago).map(c => ({ ...c, mesRef: atual, valor: valorConta(c, c.venc, hoje()) }));
+  return [...pendentesAnteriores().filter(c => !c.fatura), ...contasDoMes(atual).filter(c => !c.pago).map(c => ({ ...c, mesRef: atual, valor: valorConta(c, c.venc, hoje()) }))];
 }
 const recebido = t => soma(db.lanc.filter(l => l.trabalhoId === t.id));
 const pagamento = (c, m) => db.lanc.find(l => l.contaId === c.id && l.contaMes === m);
@@ -180,33 +193,149 @@ const contasDoMes = m => db.contas.filter(c => c.repete ? m >= c.inicio && (!c.f
 // Abaixo de R$ 1.000 são só moedas, em quatro pilhas.
 function moedas(centavosSaldo) {
   if (centavosSaldo <= 0) return '';
-  let ordem = 0;
-  const moeda = (x, y, escala = 1) => `<g transform="translate(${x} ${y}) scale(${escala})"><g class="moeda" style="animation-delay:${ordem++ * 35}ms">
-    <path d="M-15 0v6a15 5 0 0 0 30 0v-6z" fill="#a87c25"/><ellipse rx="15" ry="5" fill="#f2d585" stroke="#a87c25" stroke-width=".8"/><ellipse rx="8" ry="2.6" fill="none" stroke="#c99b3a" stroke-width="1"/></g></g>`;
-  const saco = (x, y, escala) => `<g transform="translate(${x} ${y}) scale(${escala})"><g class="moeda" style="animation-delay:${ordem++ * 140}ms">
-    <path d="M-12 -52C-36 -36 -38 0 -17 0H17C38 0 36 -36 12 -52z" fill="#c99a57" stroke="#6f5026" stroke-width="1.6"/>
-    <path d="M-12 -55L-19 -70Q-9 -63 0 -71Q9 -63 19 -70L12 -55z" fill="#d8ad6a" stroke="#6f5026" stroke-width="1.6"/>
-    <rect x="-13.5" y="-57" width="27" height="6" rx="3" fill="#8a5a24"/>
-    <text y="-13" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="30" fill="#6f5026">$</text></g></g>`;
-  // n moedas divididas em quatro pilhas, as do meio um pouco mais altas.
-  const pilhas = (n, x, passo, y, escala) => [0, 1, 2, 3].map(p => {
-    const partes = [0, .22, .55, .82, 1];
-    return Array.from({ length: Math.round(n * partes[p + 1]) - Math.round(n * partes[p]) },
-      (_, i) => moeda(x + p * passo, y - i * 6 * escala, escala)).join('');
-  }).join('');
-  let desenho = '';
-  if (centavosSaldo >= 100000) {
-    const sacos = Math.min(10, Math.floor(centavosSaldo / 100000));
-    const porFileira = sacos <= 2 ? 2 : sacos <= 6 ? 3 : 4, escala = sacos <= 2 ? 1.15 : sacos <= 3 ? .86 : sacos <= 6 ? .8 : .66;
-    const fileiras = Math.ceil(sacos / porFileira);
-    // Desenha a fileira de trás primeiro, para a da frente ficar por cima.
-    for (let f = fileiras - 1; f >= 0; f--) {
-      const qtd = Math.min(porFileira, sacos - f * porFileira), passo = Math.min(56 * escala, (146 - 72 * escala) / (porFileira - 1));
-      for (let k = 0; k < qtd; k++) desenho += saco(65 + (k - (qtd - 1) / 2) * passo, 122 - f * 40 * escala, escala);
+  requestAnimationFrame(anima3d);
+  return `<canvas class="moedas" data-saldo="${centavosSaldo}" aria-hidden="true"></canvas>`;
+}
+
+/* ---------- dinheiro em 3D, desenhado à mão no canvas (sem biblioteca) ---------- */
+// Monta a cena: sacos de R$ 1.000 (até 10) em fileiras e o resto em pilhas de moedas de R$ 50.
+function cena3d(saldo) {
+  const coisas = [], sacos = Math.min(10, Math.floor(saldo / 100000));
+  const porFileira = sacos <= 2 ? 2 : sacos <= 6 ? 3 : 4;
+  for (let i = 0; i < sacos; i++) {
+    const f = Math.floor(i / porFileira), qtd = Math.min(porFileira, sacos - f * porFileira);
+    coisas.push({ saco: true, x: (i % porFileira - (qtd - 1) / 2) * 1.04 + (f % 2) * .18, z: -f * .85, vira: (i % 3 - 1) * .5, t: (sacos - 1 - i) * .09 });
+  }
+  const n = sacos ? Math.round((saldo % 100000) / 5000) : Math.max(1, Math.round(saldo / 5000));
+  const lugares = sacos ? [[-.82, .85], [-.25, 1.1], [-.55, .55], [-1.14, 1.15]] : [[-.62, -.35], [.34, -.5], [-.2, .3], [.7, .2]];
+  const partes = [0, .28, .52, .8, 1];
+  lugares.forEach(([x, z], p) => {
+    const qtd = Math.round(n * partes[p + 1]) - Math.round(n * partes[p]);
+    for (let i = 0; i < qtd; i++) coisas.push({ x: x + (i % 3 - 1) * .018, z: z + (i % 2) * .016, y: i * .095, vira: i * 1.3, t: (sacos ? .45 : 0) + p * .09 + i * .085 });
+  });
+  return coisas;
+}
+
+// Perfil do saco (raio, altura), girado em volta do eixo. O pescoço amarrado é de outra cor.
+function peca3d(c, idade) {
+  const faces = [], giro = (r, a, y) => [r * Math.cos(a), y, r * Math.sin(a)];
+  if (c.saco) {
+    const perfil = [[.001, 0], [.36, .01], [.49, .12], [.52, .3], [.47, .47], [.34, .62], [.19, .72], [.14, .77], [.15, .82], [.23, .92], [.3, .99], [.2, .96], [.001, .9]];
+    const N = 30;
+    for (let i = 0; i < perfil.length - 1; i++) for (let k = 0; k < N; k++) {
+      const [r0, y0] = perfil[i], [r1, y1] = perfil[i + 1], a0 = k / N * 6.2832 + c.vira, a1 = (k + 1) / N * 6.2832 + c.vira;
+      // Dobras do pano: o raio ondula um pouco em volta.
+      const p = (r, a, y) => giro(r * (1 + (y > .5 ? .09 : .025) * Math.sin(5 * (a - c.vira))), a, y);
+      faces.push({ v: [p(r0, a0, y0), p(r0, a1, y0), p(r1, a1, y1), p(r1, a0, y1)], cor: i === 6 || i === 7 ? [118, 72, 28] : i > 10 ? [120, 88, 44] : [205, 156, 88], brilho: .18 });
     }
-    desenho += pilhas(Math.round((centavosSaldo % 100000) / 5000), 29, 24, 129, .72);
-  } else desenho = pilhas(Math.max(1, Math.round(centavosSaldo / 5000)), 17, 32, 123, 1);
-  return `<svg class="moedas" viewBox="-8 0 146 136" aria-hidden="true">${desenho}</svg>`;
+  } else {
+    const N = 24, R = .31, H = .085;
+    for (let k = 0; k < N; k++) {
+      const a0 = k / N * 6.2832, a1 = (k + 1) / N * 6.2832;
+      faces.push({ v: [giro(R, a0, -H / 2), giro(R, a1, -H / 2), giro(R, a1, H / 2), giro(R, a0, H / 2)], cor: k % 2 ? [176, 128, 40] : [222, 176, 72], brilho: .5 });
+    }
+    const disco = (r, y) => Array.from({ length: N }, (_, k) => giro(r, k / N * 6.2832, y));
+    faces.push({ v: disco(R, H / 2), cor: [250, 214, 112], brilho: .7, cara: true, aro: disco(R * .68, H / 2) });
+    faces.push({ v: disco(R, -H / 2).reverse(), cor: [200, 160, 70], brilho: .3 });
+  }
+  // Queda: cai, quica e assenta. A moeda vem girando; o saco amassa ao bater.
+  const caiu = Math.min(1, idade / .42), depois = Math.max(0, idade - .42);
+  const quique = depois && depois < .34 ? Math.sin(depois / .34 * Math.PI) : 0;
+  const altura = (1 - caiu * caiu) * 2.6 + quique * (c.saco ? .07 : .1);
+  const amassa = c.saco && depois < .5 && caiu === 1 ? 1 - .22 * Math.cos(depois * 19) * Math.exp(-depois * 9) : 1;
+  const tombo = c.saco ? 0 : (1 - caiu) * 9.4, cos = Math.cos(tombo), sen = Math.sin(tombo);
+  const mover = ([x, y, z]) => {
+    if (c.saco) return [c.x + x / Math.sqrt(amassa), y * amassa + altura, c.z + z / Math.sqrt(amassa)];
+    return [c.x + x, c.y + .04 + y * cos - z * sen + altura, c.z + y * sen + z * cos];
+  };
+  faces.forEach(f => { f.v = f.v.map(mover); if (f.aro) f.aro = f.aro.map(mover); });
+  return { faces, altura, centro: mover([0, c.saco ? .4 : 0, 0]), frente: mover([0, c.saco ? .34 : 0, c.saco ? .54 : 0]) };
+}
+
+function quadro3d(tela, coisas, tempo, ajuste) {
+  const g = tela.getContext('2d'), giro = .45 * Math.pow(Math.max(0, 1 - tempo / 1.8), 2), incl = .36;
+  const olho = ([x, y, z]) => { // gira a cena, inclina a câmera e aplica a perspectiva
+    const x1 = x * Math.cos(giro) - z * Math.sin(giro), z1 = x * Math.sin(giro) + z * Math.cos(giro);
+    const y2 = y * Math.cos(incl) - z1 * Math.sin(incl), z2 = y * Math.sin(incl) + z1 * Math.cos(incl);
+    const k = 7 / (7 - z2);
+    return [x1 * k, -y2 * k, z2, k];
+  };
+  const P = p => { const [x, y] = olho(p); return [ajuste.x + x * ajuste.s, ajuste.y + y * ajuste.s]; };
+  const caminho = pts => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(p))); g.closePath(); };
+  g.clearRect(0, 0, tela.width, tela.height);
+  const luz = [-.48, .66, .58];
+  const prontas = coisas.filter(c => tempo >= c.t).map(c => ({ c, ...peca3d(c, tempo - c.t) }));
+  // Sombras no chão primeiro; some quanto mais alto está o objeto.
+  prontas.forEach(({ c, altura }) => {
+    if (c.y) return;
+    const r = (c.saco ? .72 : .48) * ajuste.s, [x, y] = P([c.x + .12, 0, c.z + .05]);
+    g.save(); g.translate(x, y); g.scale(1, .34);
+    const sombra = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    sombra.addColorStop(0, `rgba(0,0,0,${.5 / (1 + altura)})`); sombra.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sombra; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+  });
+  // De trás para a frente; numa pilha, de baixo para cima.
+  prontas.sort((a, b) => olho([a.c.x, 0, a.c.z])[2] - olho([b.c.x, 0, b.c.z])[2] || (a.c.y || 0) - (b.c.y || 0));
+  prontas.forEach(({ c, faces, frente, centro }) => {
+    const fundo = 1 + Math.max(-.45, Math.min(0, c.z * .2));
+    faces.map(f => ({ f, o: f.v.map(olho) })).sort((a, b) => a.o.reduce((t, p) => t + p[2], 0) / a.o.length - b.o.reduce((t, p) => t + p[2], 0) / b.o.length)
+      .forEach(({ f }) => {
+        const [p, q, r] = [f.v[0], f.v[Math.floor(f.v.length / 3)], f.v[Math.floor(f.v.length * 2 / 3)]];
+        const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const meio = f.v.reduce((t, w) => [t[0] + w[0] / f.v.length, t[1] + w[1] / f.v.length, t[2] + w[2] / f.v.length], [0, 0, 0]);
+        // A face sempre aponta para fora do objeto, para a luz bater do lado certo.
+        const fora = [meio[0] - centro[0], c.saco ? 0 : meio[1] - centro[1], meio[2] - centro[2]];
+        if (n[0] * fora[0] + n[1] * fora[1] + n[2] * fora[2] < 0) n = n.map(a => -a);
+        const tam = Math.hypot(...n) || 1, dif = Math.max(0, (n[0] * luz[0] + n[1] * luz[1] + n[2] * luz[2]) / tam);
+        const forca = (.42 + .78 * dif) * fundo, lustro = Math.pow(dif, 12) * f.brilho * 140;
+        g.fillStyle = g.strokeStyle = `rgb(${f.cor.map(a => Math.min(255, Math.round(a * forca + lustro))).join(',')})`;
+        caminho(f.v); g.fill(); g.lineWidth = .8; g.stroke();
+        if (f.cara && olho(meio)[2] - olho([meio[0], meio[1] - .05, meio[2]])[2] > 0) {
+          g.lineWidth = ajuste.s * .022; g.strokeStyle = `rgba(166,118,28,${fundo})`; caminho(f.aro); g.stroke();
+          // Cifrão deitado na moeda: os eixos do texto seguem a face.
+          const o = P(meio), dx = P([meio[0] + .1, meio[1], meio[2]]), dz = P([meio[0], meio[1], meio[2] + .1]);
+          g.save(); g.setTransform((dx[0] - o[0]) / 10, (dx[1] - o[1]) / 10, (dz[0] - o[0]) / 10, (dz[1] - o[1]) / 10, o[0], o[1]);
+          g.font = '700 2.6px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = `rgba(140,96,18,${fundo})`; g.fillText('$', 0, .1); g.restore();
+        }
+      });
+    if (c.saco) { // o cifrão, na barriga do saco
+      const [x, y] = P(frente), t = ajuste.s * .4 * olho(frente)[3];
+      g.font = `700 ${t}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = t * .1; g.strokeStyle = '#5c411d'; g.strokeText('$', x, y); g.fillStyle = fundo < 1 ? '#c9a95f' : '#f8de8c'; g.fillText('$', x, y);
+    }
+  });
+}
+
+function anima3d() {
+  document.querySelectorAll('canvas.moedas:not([data-pronta])').forEach(tela => {
+    const w = tela.clientWidth, h = tela.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (!w) return;
+    tela.dataset.pronta = 1;
+    tela.width = w * dpr; tela.height = h * dpr;
+    const coisas = cena3d(Number(tela.dataset.saldo)), sacos = coisas.some(c => c.saco);
+    // Enquadra a cena parada dentro do espaço, sem deixar poucas moedas gigantes.
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    coisas.forEach(c => {
+      const r = c.saco ? .56 : .34, alto = c.saco ? 1.02 : c.y + .12;
+      [[-r, 0, r], [r, 0, r], [-r, alto, -r], [r, alto, -r], [-r, alto, r], [r, alto, r]].forEach(([dx, y, dz]) => {
+        const z = c.z + dz, y2 = y * .936 - z * .352, k = 7 / (7 - (y * .352 + z * .936));
+        x0 = Math.min(x0, (c.x + dx) * k); x1 = Math.max(x1, (c.x + dx) * k); y0 = Math.min(y0, -y2 * k); y1 = Math.max(y1, -y2 * k);
+      });
+    });
+    const s = Math.min(tela.width / (x1 - x0 + .2), tela.height / (y1 - y0 + .1), tela.width / (sacos ? 2.4 : 2.2));
+    const ajuste = { s, x: tela.width / 2 - (x0 + x1) / 2 * s, y: tela.height - (y1 + .08) * s };
+    const fim = Math.max(1.8, ...coisas.map(c => c.t + 1));
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return quadro3d(tela, coisas, fim, ajuste);
+    let inicio = 0;
+    const passo = agora => {
+      if (!tela.isConnected) return;
+      const t = (agora - (inicio ||= agora)) / 1000;
+      quadro3d(tela, coisas, Math.min(t, fim), ajuste);
+      if (t < fim) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
 }
 const barra = (v, max) => `<div class="barra"><i class="${v > max ? 'estourou' : ''}" style="width:${max ? Math.min(100, v / max * 100) : 0}%"></i></div>`;
 const nada = t => `<p class="vazio">${t}</p>`;
@@ -227,7 +356,7 @@ function planilha(lista, total = saidas(lista)) {
     const meio = meioDe(l) === 'cartao' ? esc(cartaoDe(l)) : MEIOS[meioDe(l)];
     return `<tr data-a="${l.tipo === 'fatura' ? 'apagarLanc' : 'editarLanc'}" data-id="${esc(l.id)}">
       <td>${dataBR(l.data).slice(0, 5)}</td>
-      <td class="item">${seta(l)}${esc(l.desc || l.cat)}<small>${l.area ? AREAS[l.area] + ' · ' : ''}${meio}</small></td>
+      <td class="item">${seta(l)}${esc(l.desc || l.cat)}<small>${l.area ? AREAS[l.area] + ' · ' : ''}${meio}${aEntrar(l) ? ' · ainda não caiu' : ''}</small></td>
       ${lixo ? '' : `<td>${l.parcelas ? l.parcela + '/' + l.parcelas : l.fixoId ? 'Fixo' : ''}</td>`}
       <td class="n ${ent ? 'pos' : ''}">${ent ? '+' : ''}${brl(l.valor)}</td>
       ${lixo ? '' : `<td class="n">${l.parcelas ? brl(soma(grupo) + l.antes) : ''}</td>`}${lixo ? `<td class="lixo"><button data-a="apagarLanc" data-id="${esc(l.id)}" title="Apagar" aria-label="Apagar">🗑️</button></td>` : ''}</tr>` + (lixo ? linhasItens(l).replaceAll('</tr>', '<td></td></tr>') : linhasItens(l));
@@ -245,11 +374,6 @@ function colunaCartao(nome, m) {
   const c = doCartao(m, nome).reverse().sort((a, b) => grupo(a) - grupo(b) || b.data.localeCompare(a.data));
   const aberta = faturaAberta(m, nome);
   const pagar = c.length ? `<div class="pagar"><button class="${aberta ? '' : 'paga'}" data-a="pagarFatura" data-v="${esc(nome)}">${aberta ? 'Fatura paga' : '✓ Fatura paga'}</button></div>` : '';
-  const linhas = c.map(l => {
-    const total = l.parcelas ? soma(db.lanc.filter(x => x.grupo === l.grupo)) + l.antes : 0;
-    const extra = l.parcelas ? `${l.parcela}/${l.parcelas} · total ${brl(total)}` : l.fixoId ? 'Fixo' : '';
-    return `<tr data-a="editarLanc" data-id="${esc(l.id)}"><td class="item"><small>${dataBR(l.data).slice(0, 5)}</small>${esc(l.desc || l.cat)}${extra ? `<small>${extra}</small>` : ''}</td><td class="n">${brl(l.valor)}</td></tr>`;
-  }).join('');
   return `<div><h2>${nome}<br>${brl(soma(c))}</h2>${pagar}${c.length ? planilha(c, soma(c)) : nada('Nenhum gasto.')}</div>`;
 }
 // O ícone sai do nome da conta, sem acento; vale a primeira regra que combinar.
@@ -349,6 +473,8 @@ const telas = {
     const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.outra));
     const aReceber = agora ? db.trabalhos.reduce((s, t) => s + Math.max(0, t.total - recebido(t)), 0) : 0;
     const livre = saldo - guardado - aPagar;
+    const velhas = agora ? pendentesAnteriores() : [];
+    const contasVelhas = soma(velhas.filter(x => !x.fatura)), faturasVelhas = soma(velhas.filter(x => x.fatura));
     const linha = (rotulo, v, cls = '') => `<div class="linha"><span>${rotulo}</span><b class="valor ${cls}">${v}</b></div>`;
     const meses = [-5, -4, -3, -2, -1, 0].map(n => somaMes(mes + '-01', n).slice(0, 7)).map(m => {
       const x = doMes(m).filter(y => !aEntrar(y));
@@ -356,21 +482,20 @@ const telas = {
     });
     const max = Math.max(1, ...meses.flatMap(x => [x.e, x.s]));
     const cats = {};
-    // Parcela de financiamento (conta com mês final) não é gasto de categoria.
-    const gastos = tipoDe(l, 'saida').filter(x => !(x.contaId && achar('contas', x.contaId)?.fim));
+    const gastos = gastosDe(l);
     gastos.forEach(x => cats[x.cat] = (cats[x.cat] || 0) + x.valor);
     const ordem = Object.entries(cats).sort((a, b) => b[1] - a[1]);
 
     // No mês em andamento: o que ainda falta pagar nele, de contas suas e dos dois cartões (baixa a cada visto).
     // Mês que ainda não chegou já mostra o que está comprometido nele.
     const futuro = mes > esteMes, previsao = agora || futuro;
-    const vemAi = previsao ? contasDoMes(mes).filter(c => !c.pago && !c.outra).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
-    const cartaoVem = previsao ? CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : 0, totalVem = vemAi + cartaoVem;
+    const vemAi = previsao ? contasVelhas + contasDoMes(mes).filter(c => !c.pago && !c.outra).reduce((t, c) => t + valorConta(achar('contas', c.id), c.venc, hoje()), 0) : 0;
+    const cartaoVem = previsao ? faturasVelhas + CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : 0, totalVem = vemAi + cartaoVem;
     // No mês que vem, o balanço já desconta contas e cartões dele.
     const disponivel = livre - (futuro ? totalVem : 0);
     // No mês atual, sobra ou falta conta só o que é dele: contas em aberto e faturas que vencem nele. O mês que vem só pesa quando chegar.
     const vaiEntrar = previsao ? soma(db.lanc.filter(x => aEntrar(x) && x.meio !== 'fora' && (agora ? x.data.slice(0, 7) <= mes : x.data.startsWith(mes)))) : 0;
-    const resto = (agora ? livre - CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0) : disponivel) + vaiEntrar;
+    const resto = (agora ? livre - cartaoVem : disponivel) + vaiEntrar;
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
@@ -384,17 +509,17 @@ const telas = {
       ...contasDoMes(mes).filter(c => !c.pago && !c.outra).map(c => ({ nome: c.nome, venc: c.venc, valor: valorConta(achar('contas', c.id), c.venc, hoje()) })),
       ...CARTOES.map(n => ({ nome: 'Fatura ' + n, venc: `${mes}-${String(VENCE).padStart(2, '0')}`, valor: faturaAberta(mes, n) })).filter(x => x.valor)
     ].sort((a, b) => a.venc.localeCompare(b.venc));
-    const proximas = !agora ? [] : [...abertas.filter(c => !c.outra), ...faturasDoMes(mes).filter(f => !f.pago)].sort((a, b) => a.venc.localeCompare(b.venc));
-    const atrasados = vencimentos.filter(v => v.venc < hoje()), proximo = vencimentos.find(v => v.venc >= hoje());
+    const proximas = !agora ? [] : [...abertas.filter(c => !c.outra), ...velhas.filter(x => x.fatura), ...faturasDoMes(mes).filter(f => !f.pago)].sort((a, b) => a.venc.localeCompare(b.venc));
+    const proximo = vencimentos.find(v => v.venc >= hoje());
     const quando = d => d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : `vence em ${d} dias`;
-    const alertas = (atrasados.length ? `<div class="aviso ruim"><b>${atrasados.length === 1 ? '1 pagamento atrasado' : atrasados.length + ' pagamentos atrasados'}</b><span>${brl(soma(atrasados))}</span></div>` : '') +
-      (proximo?.nome.startsWith('Fatura ') && hoje() < `${mes}-${String(FECHA).padStart(2, '0')}` ? `<div class="aviso"><div><b>Próximo: ${esc(proximo.nome)}</b><small>${quando(dias(proximo.venc))} · ${dataBR(proximo.venc).slice(0, 5)}</small></div><span>${brl(proximo.valor)}</span></div>` : '');
+    const alertas = (proximo?.nome.startsWith('Fatura ') && hoje() < `${mes}-${String(FECHA).padStart(2, '0')}` ? `<div class="aviso"><div><b>Próximo: ${esc(proximo.nome)}</b><small>${quando(dias(proximo.venc))} · ${dataBR(proximo.venc).slice(0, 5)}</small></div><span>${brl(proximo.valor)}</span></div>` : '');
 
     // O que ainda falta pagar no mês da tela, qualquer que seja: faturas em aberto mais contas. Pagou, sai daqui.
-    const devoContas = soma(contasDoMes(mes).filter(c => !c.pago && !c.outra).map(c => ({ valor: valorConta(achar('contas', c.id), c.venc, hoje()) })));
-    const devoCartoes = CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0);
+    const devoContas = contasVelhas + soma(contasDoMes(mes).filter(c => !c.pago && !c.outra).map(c => ({ valor: valorConta(achar('contas', c.id), c.venc, hoje()) })));
+    const devoCartoes = faturasVelhas + CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0);
     const sobraNotas = [vaiEntrar ? `contando ${brl(vaiEntrar)} que vai entrar` : '', guardado ? `sem os ${brl(guardado)} guardados` : ''].filter(Boolean).join(' · ');
-    const devo = `<div class="card devo"><div class="linha"><span>Você deve em ${nomeSo}<small>Cartões ${brl(devoCartoes)} · Contas ${brl(devoContas)}</small></span><b class="valor">${brl(devoCartoes + devoContas)}</b></div>
+    if (agora) window.anotaSaldo?.(previsao ? resto : 0);
+    const devo = `<div class="card devo"><div class="linha"><span>Você deve em ${nomeSo}<small>Cartões ${brl(devoCartoes)} · Contas ${brl(devoContas)}${contasVelhas + faturasVelhas ? ` · ${brl(contasVelhas + faturasVelhas)} de meses anteriores` : ''}</small></span><b class="valor">${brl(devoCartoes + devoContas)}</b></div>
       ${previsao ? `<div class="resultado ${resto < 0 ? 'ruim' : ''}"><strong>${saldoBR(Math.abs(resto))}</strong><small>${resto < 0 ? 'O saldo não cobre o que falta pagar.' : totalVem ? 'Depois de pagar tudo do mês.' : 'Nada pendente neste mês.'}${sobraNotas ? '<br>' + sobraNotas : ''}</small></div>` : ''}
       ${agora && aReceber ? `<div class="por-dia">Recebendo dos clientes, ${resto + aReceber < 0 ? 'ainda faltam' : 'sobram'} <b>${saldoBR(Math.abs(resto + aReceber))}</b>.</div>` : ''}
       ${futuro ? '<small class="fraco">Não conta o que ainda vai entrar ou sair nos meses antes deste.</small>' : ''}</div>`;
@@ -432,7 +557,7 @@ const telas = {
     ${agora && window.cardSalario ? cardSalario() : ''}
     ${devo}
     ${alertas}
-    ${agora ? `<div class="card linha receber"><span>A receber<small>o que os clientes ainda devem</small></span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
+    ${agora ? `<div class="card linha receber"><span>A receber</span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
     ${proximas.length ? `<div class="linha"><h2>Próximas contas</h2>${botao('aba', '', 'Ver todas', 'ver-todas').replace('data-id=""', 'data-v="contas"')}</div>` + proximas.slice(0, 3).map(c => c.fatura ? itemFatura(c) : itemConta(c)).join('') : ''}
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>
       ${linha('Sobrou e passou para ' + nomeMes(proximoMes(mes)), saldoBR(saldo), saldo < 0 ? 'neg' : 'pos')}
@@ -453,26 +578,23 @@ const telas = {
       ${resumo([['Entradas', brl(ent), 'pos'], ['Saídas', brl(sai), 'neg'], ['Resultado', brl(ent - sai), ent < sai ? 'neg' : 'pos']])}
       <div class="filtros">${[['tudo', 'Tudo'], ['entrada', 'Entradas'], ['saida', 'Saídas']].map(([k, t]) => `<button data-a="filtro" data-v="${k}" class="${k === filtro ? 'on' : ''}">${t}</button>`).join('')}</div>
       <input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar lançamentos">
-      ${vistos.length ? planilha(vistos, filtro === 'entrada' ? soma(vistos) : saidas(vistos)).replace('Soma dos gastos', filtro === 'entrada' ? 'Soma das entradas' : 'Soma dos gastos') : nada('Nada deste tipo no mês.')}
+      ${vistos.length ? planilha(vistos, filtro === 'entrada' ? soma(tipoDe(vistos, 'entrada')) : saidas(vistos)).replace('Soma dos gastos', filtro === 'entrada' ? 'Soma das entradas' : 'Soma dos gastos') : nada('Nada deste tipo no mês.')}
       <div id="semBusca" hidden>${nada('Nenhum lançamento encontrado.')}</div>`}`;
   },
   cartao() {
     const compras = comprasCartao(mesFatura).reverse().sort((a, b) => b.data.localeCompare(a.data));
     const total = soma(compras), soma2 = f => CARTOES.reduce((t, n) => t + f(mesFatura, n), 0);
-    const paga = soma2(faturaPaga), aberta = soma2(faturaAberta);
+    const aberta = soma2(faturaAberta);
     const fecha = `${mesFatura}-${FECHA}`, vence = `${mesFatura}-${VENCE}`;
     const situacao = !total ? '' : !aberta ? 'Paga' : hoje() > vence ? 'Atrasada' : hoje() >= fecha ? 'Fechada' : 'Aberta';
     const fixos = soma(compras.filter(x => x.fixoId && !x.parcelas)), parcelados = soma(compras.filter(x => x.parcelas));
-    const proxima = soma(comprasCartao(proximoMes(mesFatura)));
     const dia = d => d.split('-').map(p => p.padStart(2, '0')).join('-');
     const prazo = situacao === 'Paga' || !total ? '' : hoje() < dia(fecha) ? `Fecha ${emQuanto(dia(fecha))}` : `${diasAte(dia(vence)) < 0 ? 'Venceu' : 'Vence'} ${emQuanto(dia(vence))}`;
     return `<div class="card fatura"><div class="linha"><small>Fatura que vence em ${dataBR(dia(vence)).slice(0, 5)}</small>${situacao ? `<span class="selo-status ${situacao === 'Paga' ? 'bom' : situacao === 'Atrasada' ? 'ruim' : ''}">${situacao}</span>` : ''}</div>
       <div class="grande">${brl(total)}</div>
       <small>${prazo.startsWith('Fecha') ? `${prazo}, no dia ${dataBR(dia(fecha)).slice(0, 5)}` : [prazo, `${hoje() >= dia(fecha) ? 'fechou' : 'fecha'} em ${dataBR(dia(fecha)).slice(0, 5)}`].filter(Boolean).join(' · ')}</small>
-      ${total ? `<div class="medidor"><i style="width:${Math.min(100, paga / total * 100)}%"></i></div><div class="linha"><small>Pago ${brl(paga)}</small><small>Falta ${brl(aberta)}</small></div>` : ''}
-      <div class="acoes">${botao('fotoNota', '', '📷 Foto da nota', 'ok')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
+      <div class="acoes">${botao('fotoNota', '', 'Foto da nota', 'ok')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
     ${total ? resumo([['À vista', brl(total - fixos - parcelados)], ['Parcelados', brl(parcelados)], ['Fixos', brl(fixos)]]) : ''}
-    ${proxima ? `<div class="card linha"><span>Próxima fatura<small>já comprometido</small></span><b class="valor">${brl(proxima)}</b></div>` : ''}
     <div class="colunas cartoes">${CARTOES.map(n => colunaCartao(n, mesFatura)).join('')}</div>`;
   },
   contas() {
@@ -518,6 +640,7 @@ function desenhar() {
   $('.mes').hidden = aba === 'ajustes';
   mascarar = document.documentElement.classList.contains('oculto');
   $('#tela').innerHTML = telas[aba]();
+  window.pintaSino?.();
   mascarar = false;
 }
 
@@ -602,6 +725,7 @@ function editarLanc(l, dados, data, parcelas) {
     const k = (a - a0) * 12 + m - m0;
     regra.base = { ...regra.base, ...dados };
     regra.inicio = somaMes(data, -k);
+    if (regra.dia && data !== antiga) regra.dia = Number(data.slice(8));
     db.lanc.filter(x => x !== l && x.fixoId === regra.id && x.data > antiga && !x.recebido).forEach(x => {
       const [ax, mx] = x.data.split('-').map(Number);
       Object.assign(x, dados, { data: somaMes(regra.inicio, k + (ax - a) * 12 + mx - m) });
@@ -762,27 +886,6 @@ function formTrab(t) {
     });
 }
 
-function formLimite(m) {
-  const cats = Object.entries(CATS.saida).flatMap(([a, l]) => l.map(c => [a + '|' + c, `${AREAS[a]} · ${c}`]));
-  abrir('Limite de gasto', lista('qual', 'Categoria', cats, m && m.area + '|' + m.cat) + dinheiro('valor', 'Limite por mês', m?.valor), d => {
-    const valor = centavos(d.valor), [a, cat] = d.qual.split('|');
-    if (valorOk(valor)) return valorOk(valor);
-    const igual = db.limites.find(x => x.area === a && x.cat === cat);
-    if (m && igual && igual !== m) return 'Já existe um limite para essa categoria.';
-    gravar('limites', m || igual, { area: a, cat, valor });
-  });
-}
-
-function formMeta(m) {
-  abrir('Meta de economia', campo('nome', 'Nome', m?.nome, 'required') + dinheiro('alvo', 'Quanto quer juntar', m?.alvo) +
-    campo('guardado', 'Já guardado', paraCampo(m?.guardado), 'inputmode="decimal" placeholder="0,00"'), d => {
-      const alvo = centavos(d.alvo), guardado = d.guardado.trim() ? centavos(d.guardado) : 0;
-      if (valorOk(alvo)) return valorOk(alvo);
-      if (!(guardado >= 0)) return 'Valor guardado inválido.';
-      gravar('metas', m, { nome: d.nome.trim(), alvo, guardado });
-    });
-}
-
 /* ---------- ações ---------- */
 // Faz na hora e deixa um "Desfazer" na tela por alguns segundos.
 let tempoAviso;
@@ -854,6 +957,7 @@ const acoes = {
   editarLanc: (_, id) => formLanc(achar('lanc', id)),
   apagarLanc: (_, id) => {
     const l = achar('lanc', id);
+    if (l.tipo === 'fatura' && !confirm('Desfazer o pagamento desta fatura?')) return;
     const resto = l.grupo ? db.lanc.filter(x => x.grupo === l.grupo && x.data > l.data) : [];
     const antes = JSON.stringify(db);
     const some = new Set([id]);
@@ -939,20 +1043,6 @@ const acoes = {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
       db.lanc.push({ id: uid(), trabalhoId: t.id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Serviço', valor, desc: 'Serviço - ' + t.cliente, data: dataAberta(d.data) });
-    });
-  },
-  novoLimite: () => formLimite(),
-  editarLimite: (_, id) => formLimite(achar('limites', id)),
-  apagarLimite: (_, id) => apagar('limites', id, 'Limite apagado'),
-  novaMeta: () => formMeta(),
-  editarMeta: (_, id) => formMeta(achar('metas', id)),
-  apagarMeta: (_, id) => apagar('metas', id, 'Meta apagada'),
-  guardar: (_, id) => {
-    const m = achar('metas', id);
-    abrir('Guardar em ' + esc(m.nome), dinheiro('valor', 'Quanto guardou agora'), d => {
-      const valor = centavos(d.valor);
-      if (valorOk(valor)) return valorOk(valor);
-      m.guardado += valor;
     });
   },
   exportar: () => {

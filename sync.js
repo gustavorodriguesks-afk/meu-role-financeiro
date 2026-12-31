@@ -31,13 +31,6 @@ const PEDIDO = 'Entre com a conta Google que você informou na compra.';
 if (!localStorage.getItem(ACESSO)) travar(PEDIDO);
 acoes.entrar = () => alert('Sem conexão com o Google. Confira a internet e abra o app de novo.');
 
-function cartaoSync() {
-  if (!FIREBASE) return '';
-  return `<h2>Sincronização</h2><div class="card">${usuario
-    ? `Conectado como ${esc(usuario.email)}<small>${esc(situacao)}</small><div class="acoes">${botao('sair', '', 'Sair')}</div>`
-    : `Entre com sua conta Google para ver os mesmos dados no celular e no computador.<div class="acoes">${botao('entrar', '', 'Entrar com Google', 'ok')}</div>`}</div>`;
-}
-
 /* ---------- Agenda do Google ---------- */
 const FILA = 'meucaixa.agenda', CHAVE_AGENDA = 'meucaixa.agenda.chave';
 const fila = () => JSON.parse(localStorage.getItem(FILA) || '{}');

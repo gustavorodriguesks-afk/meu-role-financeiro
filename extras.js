@@ -1,5 +1,5 @@
 'use strict';
-/* Funções que entram por cima das telas: olho, instalar, repetir, calendário, WhatsApp, relatório. */
+/* Funções que entram por cima das telas: olho, instalar, repetir, WhatsApp, relatório. */
 
 /* ---------- esconder valores ---------- */
 const OCULTO = 'meucaixa.oculto';
@@ -49,7 +49,7 @@ acoes.repetir = (_, id) => {
 
 const botoesRelatorio = () => `<div class="acoes relatorio">${botao('planilhaMes', '', '📄 Planilha do mês')}${botao('pdfMes', '', '🖨️ Relatório em PDF')}</div>`;
 const mesDoRelatorio = () => aba === 'cartao' ? mesFatura : mes;
-const linhasDoMes = () => (aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && !l.troca))
+const linhasDoMes = () => (aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && l.meio !== 'fora' && !l.troca))
   .sort((a, b) => a.data.localeCompare(b.data))
   .filter(l => !aEntrar(l)).map(l => [dataBR(l.data), l.desc || l.cat, l.cat, AREAS[l.area] || '', l.tipo === 'entrada' ? 'Entrada' : 'Saída',
     meioDe(l) === 'cartao' || l.tipo === 'fatura' ? cartaoDe(l) : MEIOS[meioDe(l)] || 'Outro', (l.tipo === 'entrada' ? '' : '-') + (l.valor / 100).toFixed(2).replace('.', ',')]);
@@ -83,27 +83,7 @@ telas.lanc = () => {
 };
 telas.cartao = () => trocaExtrato() + telaCartao() + botoesRelatorio();
 
-/* ---------- Contas: calendário e acerto da conta dividida ---------- */
-let calendarioAberto = false;
-function calendario() {
-  const contas = [...faturasDoMes(mesContas), ...contasDoMes(mesContas)];
-  const [a, m] = mesContas.split('-').map(Number);
-  const vazios = new Date(a, m - 1, 1).getDay(), dias = new Date(a, m, 0).getDate();
-  const celulas = Array.from({ length: dias }, (_, i) => {
-    const d = `${mesContas}-${String(i + 1).padStart(2, '0')}`, doDia = contas.filter(c => c.venc === d), classe = d === hoje() ? 'hoje' : '';
-    if (!doDia.length) return `<span class="${classe}">${i + 1}</span>`;
-    const cor = doDia.every(c => c.pago) ? 'pos' : d < hoje() ? 'neg' : '';
-    return `<button type="button" class="${classe}" data-a="diaConta" data-v="${d}" aria-label="Dia ${i + 1}: ${doDia.length} conta(s)">${i + 1}<i class="${cor}"></i></button>`;
-  }).join('');
-  return `<details class="calendario" ${calendarioAberto ? 'open' : ''} ontoggle="calendarioAberto = this.open"><summary>Calendário do mês</summary>
-    <div class="card"><div class="dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vazios)}${celulas}</div>
-    <p class="do-dia" id="doDia">Toque num dia marcado para ver a conta.</p></div></details>`;
-}
-acoes.diaConta = d => {
-  $('#doDia').textContent = `${dataBR(d).slice(0, 5)}: ` + [...faturasDoMes(mesContas), ...contasDoMes(mesContas)].filter(c => c.venc === d)
-    .map(c => `${c.nome} (${brl(c.pago ? c.pago.valor : c.valor)}${c.pago ? ', paga' : ''})`).join(' · ');
-};
-
+/* ---------- Contas: acerto da conta dividida ---------- */
 // Abre o WhatsApp com a mensagem pronta; quem envia escolhe o contato.
 const zap = texto => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
 acoes.acerto = () => {
@@ -123,7 +103,7 @@ telas.contas = () => {
     const fim = html.lastIndexOf('</details>');
     html = html.slice(0, fim) + botao('acerto', '', '📤 Mandar o acerto no WhatsApp', 'zap') + html.slice(fim);
   }
-  return html + (todas.length || faturasDoMes(mesContas).length ? calendario() : '');
+  return html;
 };
 
 /* ---------- Clientes: cobrar ---------- */
@@ -150,7 +130,7 @@ acoes.instalar = async () => {
 acoes.dispensarInstalar = () => { localStorage.setItem(SEM_CONVITE, 'nao'); desenhar(); };
 const cartaoInstalar = fechavel => `<div class="card instalar"><span>Instalar o app<small>Fica com ícone na tela do celular</small></span><div class="acoes">${botao('instalar', '', 'Instalar', 'ok')}${fechavel ? botao('dispensarInstalar', '', '✕') : ''}</div></div>`;
 const telaInicio = telas.inicio, telaAjustes = telas.ajustes;
-telas.inicio = () => (noNavegador() && localStorage.getItem(SEM_CONVITE) !== 'nao' ? cartaoInstalar(true) : '') + telaInicio();
+telas.inicio = () => (noNavegador() && localStorage.getItem(SEM_CONVITE) !== 'nao' ? cartaoInstalar(true) : '') + (mes === mesAtivo() && window.conviteSalario ? conviteSalario() : '') + telaInicio();
 telas.ajustes = () => (noNavegador() ? cartaoInstalar(false) : '') + telaAjustes();
 
 desenhar();

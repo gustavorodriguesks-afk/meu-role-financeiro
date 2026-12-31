@@ -87,7 +87,15 @@ telas.contas = () => {
 };
 
 /* ---------- Clientes: cobrar ---------- */
-const textoLembrete = t => `Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`;
+const MSG_PADRAO = 'Oi, {nome}! Passando para confirmar o nosso combinado de {data}. Obrigado!';
+// A mensagem é do usuário; as palavras entre chaves viram os dados de cada cliente.
+const textoLembrete = t => {
+  const dados = { nome: t.cliente, data: dataBR(t.data), hora: t.hora || '', falta: brl(t.total - recebido(t)) };
+  return (db.config.lembrete || MSG_PADRAO).replace(/\{(nome|data|hora|falta)\}/g, (_, k) => dados[k]);
+};
+acoes.textoZap = () => abrir('Mensagem do lembrete',
+  `<label>Mensagem<textarea name="msg" rows="6">${esc(db.config.lembrete || MSG_PADRAO)}</textarea></label><small>Escreva do seu jeito. O app troca {nome}, {data}, {hora} e {falta} (quanto falta pagar) pelos dados de cada cliente. Deixe em branco para voltar à mensagem original.</small>`,
+  d => { db.config.lembrete = d.msg.trim(); });
 acoes.cobrar = (_, id) => {
   const t = achar('trabalhos', id);
   if (!/android|iphone|ipad/i.test(navigator.userAgent)) return zap(textoLembrete(t), t.whats);
@@ -104,7 +112,9 @@ acoes.zapNegocio = (_, id) => abrirZap(id, true);
 acoes.zapPessoal = (_, id) => abrirZap(id, false);
 const telaClientes = telas.clientes;
 telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)"><i>✓<\/i>Confirmar<\/button>/g,
-  (tudo, id) => tudo + botao('cobrar', id, '<i>💬</i>Lembrar'));
+  (tudo, id) => tudo + botao('cobrar', id, '<i>💬</i>Lembrar'))
+  // Logo abaixo do título, antes dos cards.
+  .replace('</div>', '</div>' + botao('textoZap', '', '✏️ Mensagem do lembrete', 'zap'));
 
 /* ---------- instalar o app ---------- */
 const SEM_CONVITE = 'meucaixa.instalar';

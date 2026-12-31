@@ -620,7 +620,7 @@ const telas = {
     return `<div class="linha"><h2>Sinais e clientes</h2>${botao('novoTrab', '', '+ Cliente')}</div>` + painel + (window.avisoAgenda?.() ?? '') + (l.map(t => {
       const r = recebido(t), f = t.total - r;
       const d = diasAte(t.data), pct = t.total ? Math.min(100, Math.round(r / t.total * 100)) : 0;
-      return `<div class="card cliente ${f <= 0 ? 'st-paga' : d < 0 ? 'st-atrasada' : d <= 3 ? 'st-perto' : ''}"><div class="linha"><div><b>${esc(t.cliente)}</b><small>${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''} · ${emQuanto(t.data)}</small></div>
+      return `<div class="card cliente ${f <= 0 ? 'st-paga' : d < 0 ? 'st-atrasada' : d <= 3 ? 'st-perto' : ''}"><div class="linha"><div><b>${esc(t.cliente)}</b><small>${t.desc ? esc(t.desc) + ' · ' : ''}${dataBR(t.data)}${t.hora ? ' às ' + t.hora : ''} · ${emQuanto(t.data)}</small>${t.whats ? `<small>💬 ${esc(foneBR(t.whats))}</small>` : ''}</div>
         <b class="valor ${f > 0 ? '' : 'pos'}">${f > 0 ? 'Falta ' + brl(f) : 'Quitado'}</b></div>
         <small>Recebido ${brl(r)} de ${brl(t.total)} · ${pct}%</small>${barra(Math.min(r, t.total), t.total)}
         <div class="acoes rapidas">${f > 0 ? botao('receber', t.id, '<i>✓</i>Confirmar', 'ok') : ''}${botao('agendaTrab', t.id, '<i>📅</i>Agenda')}${botao('editarTrab', t.id, '<i>✏️</i>Editar')}${botao('apagarTrab', t.id, '<i>🗑️</i>Cancelar', 'sair')}</div></div>`;
@@ -647,6 +647,8 @@ function desenhar() {
 }
 
 /* ---------- formulários ---------- */
+// Número digitado só com DDD ganha parênteses e traço; o resto aparece como foi escrito.
+const foneBR = n => n.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
 const campo = (nome, rotulo, valor = '', extra = '') => `<label>${rotulo}<input name="${nome}" value="${esc(valor)}" ${extra}></label>`;
 const dinheiro = (nome, rotulo, c) => campo(nome, rotulo, paraCampo(c), 'inputmode="decimal" placeholder="0,00" required');
 const lista = (nome, rotulo, opcoes, atual) => `<label>${rotulo}<select name="${nome}">${opcoes.map(([v, t]) =>

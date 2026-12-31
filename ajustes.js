@@ -339,7 +339,7 @@ const PASSOS = [
     exemplo: ex(reg('Ana', '20/12 às 14:00', 'Falta R$ 200,00'), '<small>Recebido R$ 100,00 de R$ 300,00</small><div class="medidor"><i style="width:33%"></i></div>'),
     itens: [['conta', 'Novo cliente', 'WhatsApp, valor combinado, data, horário e o sinal recebido.'],
       ['baixar', 'Confirmar', 'O pagamento entra sozinho no Extrato.'],
-      ['email', 'Lembrar', 'No celular, escolha WhatsApp ou WhatsApp Business. Abre no número do cliente, com a mensagem pronta.'],
+      ['email', 'Lembrar', 'No celular, escolha WhatsApp ou WhatsApp Business. Abre no número do cliente, com a mensagem pronta. Troque o texto em “Mensagem do lembrete”.'],
       ['tutorial', 'Agenda do Google', 'O horário vai para a sua agenda, com lembrete 2 horas antes.'],
       ['tema', 'Prazos', 'Cada card mostra quantos dias faltam e quanto já foi pago. No topo, o total a receber.']],
     dica: 'O que falta receber também aparece no Início, em “A receber”.' },

@@ -463,7 +463,7 @@ function agendaDoMes(m) {
     valor: c.pago ? c.pago.valor : c.fatura ? c.valor : valorConta(achar('contas', c.id), c.venc, hoje()),
     estado: c.pago ? 'paga' : c.venc < hoje() ? 'atrasada' : 'aberta',
     pagaEm: !c.pago ? '' : c.pago.data || db.lanc.filter(l => l.tipo === 'fatura' && l.faturaMes === m && cartaoDe(l) === c.cartao).map(l => l.data).sort().at(-1) }));
-  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total,
+  const clientes = db.trabalhos.filter(t => t.data.startsWith(m)).map(t => ({ dia: t.data, nome: t.cliente, hora: t.hora || '', valor: t.total, whats: t.whats ? foneBR(t.whats) : '',
     estado: recebido(t) >= t.total ? 'paga' : t.data < hoje() ? 'atrasada' : 'aberta' }))
     .sort((a, b) => a.hora.localeCompare(b.hora));
   return { contas, clientes };
@@ -471,7 +471,7 @@ function agendaDoMes(m) {
 function doDiaHtml(d) {
   const { contas, clientes } = agendaDoMes(d.slice(0, 7));
   const bloco = (cls, titulo, lista, icone, feito, falta) => lista.length ? `<div class="cal-bloco ${cls}"><h4>${titulo}</h4>${lista.map((x, i) =>
-    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${esc(x.nome)}<small>${[x.hora ? 'às ' + esc(x.hora) : '', x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small></span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
+    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${esc(x.nome)}<small>${[x.hora ? 'às ' + esc(x.hora) : '', x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small>${x.whats ? `<small>💬 ${esc(x.whats)}</small>` : ''}</span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
   const nome = new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0];
   const html = bloco('contas', '🧾 Contas a pagar', contas.filter(c => c.dia === d), c => c.icone, '✓ paga', 'atrasada') + bloco('clientes', '👤 Clientes', clientes.filter(c => c.dia === d), () => '🗓️', '✓ recebido', 'falta receber');
   return `<div class="cal-data"><b>${Number(d.slice(8))}</b><span>${nome}<small>${d === hoje() ? 'hoje' : emQuanto(d)}</small></span></div>${html || '<p class="cal-nada">Nada marcado nesse dia.</p>'}`;

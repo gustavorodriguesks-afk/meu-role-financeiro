@@ -366,7 +366,7 @@ body::before{background:radial-gradient(70vmax 55vmax at 100% 0%,color-mix(in sr
 @keyframes cal-sobe{from{opacity:0;transform:translateY(8px)}}
 @keyframes cal-hoje{50%{outline-color:transparent}}
 @media(prefers-reduced-motion:reduce){.dias button,.dias button.hoje,.cal-item{animation:none}}
-.zap{width:100%;margin:8px 0}
+.zap{width:100%;margin:8px 0}.par-botoes{display:flex;gap:8px;align-items:stretch}
 .instalar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .instalar .acoes{margin:0;flex-wrap:nowrap}
 /* Olho que esconde os valores. */

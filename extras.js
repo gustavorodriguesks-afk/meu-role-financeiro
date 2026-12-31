@@ -54,7 +54,12 @@ telas.cartao = () => trocaExtrato() + telaCartao() + botoesRelatorio();
 
 /* ---------- Contas: acerto da conta dividida ---------- */
 // Abre o WhatsApp com a mensagem pronta; quem envia escolhe o contato.
-const zap = texto => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+// Com número salvo, abre direto a conversa da pessoa (sem DDI, assume o 55 do Brasil).
+const zap = (texto, numero = '') => {
+  let n = numero.replace(/\D/g, '').replace(/^0+/, '');
+  if ((n.length === 10 || n.length === 11) && !numero.trim().startsWith('+')) n = '55' + n;
+  window.open(`https://wa.me/${n}?text=` + encodeURIComponent(texto), '_blank', 'noopener');
+};
 acoes.acerto = () => {
   const lista = contasDoMes(mesContas).filter(c => c.outra);
   const valor = c => c.pago ? c.pago.valor : valorConta(achar('contas', c.id), c.venc, hoje());
@@ -78,7 +83,7 @@ telas.contas = () => {
 /* ---------- Clientes: cobrar ---------- */
 acoes.cobrar = (_, id) => {
   const t = achar('trabalhos', id);
-  zap(`Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`);
+  zap(`Oi, ${t.cliente}! Passando para confirmar o nosso combinado de ${dataBR(t.data)}. Obrigado!`, t.whats);
 };
 const telaClientes = telas.clientes;
 telas.clientes = () => telaClientes().replace(/<button class="ok" data-a="receber" data-id="([^"]*)"><i>✓<\/i>Confirmar<\/button>/g,

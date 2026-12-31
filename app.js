@@ -864,6 +864,7 @@ function formConta(c) {
 function formTrab(t) {
   abrir(t ? 'Editar cliente' : 'Novo cliente',
     campo('cliente', 'Cliente', t?.cliente, 'required') +
+    campo('whats', 'WhatsApp (opcional)', t?.whats || '', 'type="tel" inputmode="tel" placeholder="(11) 99999-9999"') +
     dinheiro('total', 'Valor total combinado', t?.total) + campo('data', 'Data do serviço', t?.data || dataPadrao(), 'type="date" required') +
     campo('hora', 'Horário', t?.hora || '', 'type="time"') +
     `<label class="marca"><input type="checkbox" name="agenda" ${!t || t.agenda ? 'checked' : ''}> Manter na minha Agenda do Google</label>` +
@@ -872,7 +873,9 @@ function formTrab(t) {
       const total = centavos(d.total), sinal = d.sinal?.trim() ? centavos(d.sinal) : 0;
       if (valorOk(total)) return valorOk(total);
       if (!(sinal >= 0) || sinal > total) return 'O sinal precisa ser um valor de 0 até o total.';
-      const dados = { cliente: d.cliente.trim(), desc: t?.desc || '', total, data: d.data, hora: d.hora, agenda: !!d.agenda };
+      const whats = d.whats.trim();
+      if (whats && whats.replace(/\D/g, '').length < 10) return 'Coloque o WhatsApp com o DDD.';
+      const dados = { cliente: d.cliente.trim(), whats, desc: t?.desc || '', total, data: d.data, hora: d.hora, agenda: !!d.agenda };
       const id = t?.id || uid();
       // Marcado: cria ou atualiza. Desmarcado em quem já estava na agenda: tira de lá.
       if (dados.agenda || t?.agenda) window.agendar?.(id, dados.agenda ? dados : null);

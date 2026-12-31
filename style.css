@@ -421,3 +421,13 @@ html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
 /* os sacos de dinheiro cabem inteiros mesmo sem a barrinha */
 .topo-inicio:has(.moedas){min-height:148px}
 .conta-mes .resultado{padding:8px}.conta-mes .resultado strong{font-size:24px}
+/* o nome do app cabe inteiro em tela estreita */
+@media(max-width:400px){.marca-app b{font-size:16px}.marca-app small{font-size:9px;letter-spacing:.14em}.topo h1.marca-app{gap:5px}.marca-app .moeda-logo{width:34px;height:34px}}
+.card.salario{padding:9px 12px}.card.salario .linha{font-size:14px;gap:8px;align-items:center}.card.salario .linha>span{flex:1}.card.salario small{display:block;font-size:12px}.card.salario .valor{font-size:17px;white-space:nowrap}.card.salario button{padding:6px 12px;min-height:0}
+.card.devo .resultado{padding:8px}.card.devo .resultado strong{font-size:30px}.card.devo .por-dia{font-size:14px}
+.topo-inicio .sobrou{display:block;margin:0 0 6px}.topo-inicio .sobrou b{color:var(--txt);font-size:inherit}.topo-inicio .sobrou b.neg{color:var(--vermelho)}
+.balanco-mes{padding:9px 12px}.balanco-mes .resultado{margin:0;padding:8px}.balanco-mes .resultado strong{font-size:30px}
+/* entradas e saídas num bloco só */
+.duo.mov{gap:0;margin-bottom:8px}.duo.mov .card{margin:0;padding:8px 12px;text-align:center}.duo.mov .card:first-child{border-radius:16px 0 0 16px;border-right:0}.duo.mov .card:last-child{border-radius:0 16px 16px 0}.duo.mov .card b{font-size:18px}.duo.mov .card small{font-size:12px}
+/* o balanço vai colado em entradas e saídas */
+.duo.mov{margin-bottom:0}.duo.mov .card:first-child{border-radius:16px 0 0 0;border-bottom:0}.duo.mov .card:last-child{border-radius:0 16px 0 0;border-bottom:0}.card.balanco-mes{border-radius:0 0 16px 16px}

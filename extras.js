@@ -51,7 +51,7 @@ const botoesRelatorio = () => `<div class="acoes relatorio">${botao('planilhaMes
 const mesDoRelatorio = () => aba === 'cartao' ? mesFatura : mes;
 const linhasDoMes = () => (aba === 'cartao' ? comprasCartao(mesFatura) : doMes(mes).filter(l => l.meio !== 'cartao' && !l.troca))
   .sort((a, b) => a.data.localeCompare(b.data))
-  .map(l => [dataBR(l.data), l.desc || l.cat, l.cat, AREAS[l.area] || '', l.tipo === 'entrada' ? 'Entrada' : 'Saída',
+  .filter(l => !aEntrar(l)).map(l => [dataBR(l.data), l.desc || l.cat, l.cat, AREAS[l.area] || '', l.tipo === 'entrada' ? 'Entrada' : 'Saída',
     meioDe(l) === 'cartao' || l.tipo === 'fatura' ? cartaoDe(l) : MEIOS[meioDe(l)] || 'Outro', (l.tipo === 'entrada' ? '' : '-') + (l.valor / 100).toFixed(2).replace('.', ',')]);
 const CABECALHO = ['Data', 'Descrição', 'Categoria', 'Área', 'Tipo', 'Dinheiro', 'Valor'];
 acoes.planilhaMes = () => {
@@ -117,7 +117,7 @@ acoes.acerto = () => {
 const telaContas = telas.contas;
 telas.contas = () => {
   const todas = contasDoMes(mesContas);
-  let html = telaContas().replace('Segure um card e arraste para mudar a ordem.', 'Toque no ✓ para pagar e no card para editar. Segure para mudar a ordem.');
+  let html = telaContas().replace('Segure um card e arraste para mudar a ordem.', 'Toque no ✓ para pagar. Arraste para a esquerda para editar. Segure para mudar a ordem.');
   // Entra no fim da lista da outra pessoa, que é a última da tela.
   if (todas.some(c => c.outra)) {
     const fim = html.lastIndexOf('</details>');

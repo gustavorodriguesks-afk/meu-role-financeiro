@@ -401,7 +401,7 @@ acoes.boleto = async () => {
 /* ---------- nas telas ---------- */
 const FERRAMENTAS = [
   ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas']]],
-  ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva']]],
+  ['Decidir melhor', [['posso', '🤔', 'Posso comprar?', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva'], ['salario', '💼', 'Meu salário', 'Valor e dia']]],
   ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela'], ['historicoTroca', '🔁', 'Saques', 'E depósitos, com data']]]
 ];
 // A aba fica antes de Ajustes.
@@ -430,3 +430,49 @@ if (new URLSearchParams(location.search).has('lancar') && !$('#trava')) {
   history.replaceState(null, '', location.pathname);
   formLanc(null, '');
 }
+
+/* ---------- salário ---------- */
+// Um só por pessoa: fica como entrada fixa marcada como salário e só entra no saldo quando confirmada.
+function regraSalario() { return db.fixos.find(f => f.base.salario); }
+function mesDoSalario(x) { return x.mesRef || x.data.slice(0, 7); }
+function cardSalario() {
+  const pendentes = db.lanc.filter(x => x.salario && !x.recebido && mesDoSalario(x) <= mesAtivo()).sort((a, b) => a.data.localeCompare(b.data));
+  if (pendentes.length) return pendentes.map(x => {
+    const d = diasAte(x.data);
+    return `<div class="card salario"><div class="linha"><span>💼 Salário<small class="${d < 0 ? 'neg' : ''}">${d > 0 ? 'previsto para ' + dataBR(x.data).slice(0, 5) : d === 0 ? 'é hoje' : 'era dia ' + dataBR(x.data).slice(0, 5)}</small></span>
+      <b class="valor">${brl(x.valor)}</b><button type="button" class="ok" data-a="recebiSalario" data-id="${esc(x.id)}">Recebi</button></div></div>`;
+  }).join('');
+  if (regraSalario() || localStorage.getItem('meucaixa.semSalario')) return '';
+  return `<div class="card salario"><div class="linha"><span>💼 Recebe salário?<small>Cadastre e ele entra na previsão</small></span>
+    <button type="button" class="ok" data-a="salario">Cadastrar</button><button type="button" data-a="semSalario" aria-label="Não mostrar">✕</button></div></div>`;
+}
+acoes.semSalario = () => { localStorage.setItem('meucaixa.semSalario', '1'); desenhar(); };
+acoes.salario = () => {
+  const r = regraSalario();
+  abrir('Meu salário', dinheiro('valor', 'Quanto você recebe', r?.base.valor) +
+    campo('dia', 'Dia do mês em que recebe', r?.dia || '', 'type="number" min="1" max="31" required') + listaMeio(r?.base.meio) +
+    (r ? '<label class="marca"><input type="checkbox" name="parar"> <span>Parar de repetir o salário</span></label>' : ''), d => {
+    const valor = centavos(d.valor), dia = Number(d.dia);
+    if (!d.parar && valorOk(valor)) return valorOk(valor);
+    if (!d.parar && !(Number.isInteger(dia) && dia >= 1 && dia <= 31)) return 'Digite o dia, de 1 a 31.';
+    // Refaz só o que ainda não chegou; o que já foi recebido ou já venceu fica.
+    db.lanc = db.lanc.filter(x => !(x.salario && !x.recebido && x.data > hoje()));
+    db.fixos = db.fixos.filter(f => !f.base.salario);
+    if (d.parar) return;
+    let mesIni = hoje().slice(0, 7);
+    if (dia < Number(hoje().slice(8))) mesIni = proximoMes(mesIni);
+    while (db.lanc.some(x => x.salario && mesDoSalario(x) === mesIni)) mesIni = proximoMes(mesIni);
+    db.fixos.push({ id: uid(), inicio: somaMes(mesIni + '-01', 0, dia), dia, n: 0,
+      base: { tipo: 'entrada', meio: d.meio, area: 'pessoal', cat: CATS.entrada.pessoal[0], cartao: '', valor, desc: 'Salário', salario: true } });
+  });
+};
+acoes.recebiSalario = (_, id) => {
+  const x = achar('lanc', id);
+  abrir('Confirmar salário', dinheiro('valor', 'Quanto caiu', x.valor) + listaMeio(x.meio) +
+    campo('data', 'Dia em que recebeu', dataAberta(hoje()), 'type="date" required'), d => {
+    const valor = centavos(d.valor);
+    if (valorOk(valor)) return valorOk(valor);
+    if (d.data > hoje() && d.data !== dataAberta(hoje())) return 'Esse dia ainda não chegou.';
+    Object.assign(x, { mesRef: mesDoSalario(x), valor, meio: d.meio, data: dataAberta(d.data), recebido: true });
+  });
+};

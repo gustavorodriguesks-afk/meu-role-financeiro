@@ -496,7 +496,7 @@ function calendario() {
   return `<div class="card calendario"><div class="cal-topo"><div class="cal-mes"><button type="button" data-a="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes).split(' ')[0]}</b><button type="button" data-a="mes" data-v="1" aria-label="Próximo mês">›</button></div><small>${a} · ${conta(contas.length, 'conta', 'contas')} · ${conta(contas.filter(x => x.estado === 'paga').length, 'paga', 'pagas')} · ${conta(clientes.length, 'cliente', 'clientes')}</small></div>
     <div class="dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vazios)}${celulas}</div>
     <div class="cal-legenda"><span><i class="c"></i>Conta a pagar</span><span><i class="k"></i>Cliente</span><span><i class="p"></i>Paga ou recebida</span><span><i class="a"></i>Atrasada</span></div>
-    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div>${window.SO_CALENDARIO ? '' : botao('baixarCalendario', '', '📲 Baixar a Agenda', 'zap')}</div>`;
+    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div>${window.SO_CALENDARIO || !agendaPaga() ? '' : botao('baixarCalendario', '', '📲 Baixar a Agenda', 'zap')}</div>`;
 }
 // Troca só a lista do dia, para a tela não pular.
 acoes.diaAgenda = d => {
@@ -526,6 +526,8 @@ telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
 /* ---------- calendário à parte (calendario.html) ---------- */
 // Endereço próprio: no mesmo endereço do app o Android não deixa instalar um segundo ícone.
 const CALENDARIO = 'https://meurole-calendario.web.app/calendario.html';
+// A Agenda é vendida à parte: o login marca quem comprou.
+const agendaPaga = () => localStorage.getItem('meucaixa.agendaPaga') === 'sim';
 // Dentro do app instalado, o Android precisa abrir no Chrome para poder instalar o segundo ícone.
 acoes.baixarCalendario = () => {
   const url = new URL(CALENDARIO);
@@ -536,10 +538,17 @@ acoes.baixarCalendario = () => {
 };
 // Uma tela só: o calendário e, logo abaixo, tudo o que a aba Clientes faz.
 if (window.SO_CALENDARIO) {
+  for (const nomes of [ABAS, ICONES]) Object.keys(nomes).forEach(k => delete nomes[k]);
+  Object.assign(ABAS, { calendario: 'Calendário', clientes: 'Clientes' });
+  Object.assign(ICONES, { calendario: '📅', clientes: '👥' });
+  const bloqueada = () => `<div class="card"><b>A Agenda é comprada à parte</b><p>Ela ainda não está liberada para esta conta.</p></div>`;
   // Quem abriu pelo endereço antigo (dentro do app) é levado para o novo em vez de tentar instalar ali.
   const antigo = location.hostname === 'meu-role-financeiro.web.app';
-  telas.calendario = () => (!noNavegador() ? '' : antigo ? botao('baixarCalendario', '', '📲 Instalar o calendário', 'zap')
-    : cartaoInstalar(false).replace('Instalar o app', 'Instalar o calendário')) + calendario() + telas.clientes();
+  const instalar = () => !noNavegador() ? '' : antigo ? botao('baixarCalendario', '', '📲 Instalar o calendário', 'zap')
+    : cartaoInstalar(false).replace('Instalar o app', 'Instalar o calendário');
+  const clientes = telas.clientes;
+  telas.calendario = () => agendaPaga() ? instalar() + calendario() : bloqueada();
+  telas.clientes = () => agendaPaga() ? clientes() : bloqueada();
   aba = 'calendario';
 }
 

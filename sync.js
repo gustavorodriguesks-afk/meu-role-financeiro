@@ -142,7 +142,7 @@ async function ligarSync() {
   nuvem = { ref: uid => fs.doc(banco, 'usuarios', uid), setDoc: fs.setDoc };
   // true ou false quando o servidor responde; null sem internet (vale o que já estava guardado).
   const naLista = u => fs.getDocFromServer(fs.doc(banco, 'compradores', u.email))
-    .then(d => d.exists(), e => e.code === 'permission-denied' ? false : null);
+    .then(d => { localStorage.setItem('meucaixa.agendaPaga', d.data()?.agenda ? 'sim' : ''); return d.exists(); }, e => e.code === 'permission-denied' ? false : null);
   acoes.entrar = () => auth.signInWithPopup(conta, new auth.GoogleAuthProvider())
     .catch(e => alert('Não consegui entrar: ' + e.code));
   acoes.sair = () => { sessionStorage.removeItem(CHAVE_AGENDA); auth.signOut(conta); };

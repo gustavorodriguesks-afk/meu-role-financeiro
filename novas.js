@@ -119,7 +119,7 @@ acoes.pix = () => {
 /* ---------- saque e depósito ---------- */
 // Só muda o dinheiro de lugar: os tipos 'manda' e 'recebe' ficam fora de entradas, saídas e categorias.
 acoes.saque = () => {
-  abrir('Saque ou depósito', botoes('de', 'O que você fez', [['digital', 'Saquei (digital → físico)'], ['fisico', 'Depositei (físico → digital)']], 'digital') +
+  abrir('Saque ou depósito', botoes('de', 'O que você fez', [['digital', 'Saquei'], ['fisico', 'Depositei']], 'digital') +
     dinheiro('valor', 'Valor') + campo('data', 'Data', dataAberta(hoje()), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
@@ -127,6 +127,15 @@ acoes.saque = () => {
       const base = { valor, data: dataAberta(d.data), troca, area: 'pessoal', cat: 'Outros' };
       db.lanc.push({ id: uid(), tipo: 'manda', meio: d.de, desc: 'Saque/depósito', ...base }, { id: uid(), tipo: 'recebe', meio: para, desc: 'Saque/depósito', ...base });
     });
+  // "Tudo" só preenche o valor; quem salva é a pessoa.
+  const f = $('#form');
+  f.elements.valor.closest('label').insertAdjacentHTML('afterend', `<div class="tudo">${[['digital', 'Sacar tudo'], ['fisico', 'Depositar tudo']].map(([m, t]) =>
+    `<button type="button" data-a="trocarTudo" data-v="${m}"${saldoDe(m) > 0 ? '' : ' disabled'}>${t}<small>${brl(Math.max(saldoDe(m), 0))}</small></button>`).join('')}</div>`);
+};
+acoes.trocarTudo = meio => {
+  const f = $('#form');
+  f.elements.de.value = meio;
+  f.elements.valor.value = (saldoDe(meio) / 100).toFixed(2).replace('.', ',');
 };
 acoes.apagarTroca = (_, troca) => comDesfazer('Saque ou depósito apagado', () => db.lanc = db.lanc.filter(l => l.troca !== troca));
 const trocasDoMes = m => {

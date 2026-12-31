@@ -331,7 +331,6 @@ body::before{background:radial-gradient(70vmax 55vmax at 100% 0%,color-mix(in sr
 #desfazer button{color:var(--cor);font-weight:600}
 /* Conta ou Cartão dentro do Extrato. */
 .troca{margin-top:12px}.troca button.on{background:var(--cor);color:var(--sobre,#1a1205);font-weight:600}
-.repetir{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}.repetir button{flex:none;font-size:12px;border-radius:99px}
 .relatorio{justify-content:center;margin:16px 0}
 /* Rosca e calendário. */
 .rosca{width:152px;height:152px;margin:4px auto 16px;border-radius:50%;-webkit-mask:radial-gradient(circle,#0000 46px,#000 47px);mask:radial-gradient(circle,#0000 46px,#000 47px)}
@@ -488,6 +487,7 @@ dialog[open]{animation:janela-sobe .28s cubic-bezier(.2,1.1,.4,1)}
 .lista-avisos button.ruim b{color:var(--vermelho)}
 @media (prefers-reduced-motion:reduce){dialog[open],#form .linha.info,.lista-avisos button{animation:none}}
 .card.fatura{padding:8px 14px 10px}.card.fatura .grande{font-size:26px;line-height:1.2;margin:0}.card.fatura .acoes{margin-top:6px}.card.fatura .acoes button{font-size:13px;padding:5px 10px}
-.card.fatura+.card.resumo{padding:4px 8px;margin-top:6px}.card.fatura+.card.resumo small{font-size:10.5px;line-height:1.2}.card.fatura+.card.resumo b{font-size:14px;line-height:1.3}
+.card.fatura+.card.resumo,.card.resumo.compacto{padding:4px 8px;margin-top:6px}.card.fatura+.card.resumo small,.card.resumo.compacto small{font-size:10.5px;line-height:1.2}.card.fatura+.card.resumo b,.card.resumo.compacto b{font-size:14px;line-height:1.3}
 .card.fatura{position:relative}.card.fatura .acoes{position:absolute;right:12px;bottom:7px;width:110px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:4px}.card.fatura .acoes button{width:100%;font-size:11px;line-height:1.2;padding:3px 2px;border-radius:7px;white-space:nowrap}.card.fatura>.grande,.card.fatura>small{display:block;margin-right:118px}
 #form .lado{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}#form button.largo{display:block;width:100%;margin-top:4px;padding:11px;border-radius:13px}#form button.tirar{flex:none;padding:4px 9px;border-radius:9px}
+#form .tudo{display:flex;gap:8px}#form .tudo button{flex:1;padding:8px 4px;border-radius:11px}#form .tudo small{display:block;margin-top:2px}#form .tudo button:disabled{opacity:.45}

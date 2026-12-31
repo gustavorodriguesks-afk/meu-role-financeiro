@@ -1,5 +1,5 @@
 'use strict';
-/* Funções que entram por cima das telas: olho, instalar, repetir, WhatsApp, relatório. */
+/* Funções que entram por cima das telas: olho, instalar, WhatsApp, relatório. */
 
 /* ---------- esconder valores ---------- */
 const OCULTO = 'meucaixa.oculto';
@@ -17,35 +17,8 @@ acoes.olho = () => {
   desenhar();
 };
 
-/* ---------- Extrato: conta ou cartão, repetir e relatório ---------- */
+/* ---------- Extrato: conta ou cartão e relatório ---------- */
 const trocaExtrato = () => `<div class="filtros troca">${[['lanc', 'Movimentação'], ['cartao', 'Cartão']].map(([k, t]) => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-
-// Os gastos que você mais repete: mesmo nome duas vezes ou mais nos últimos 90 dias.
-function maisRepetidos() {
-  const desde = somaMes(hoje(), -3), grupos = {};
-  for (const l of db.lanc) {
-    if (l.tipo !== 'saida' || l.data < desde || l.data > hoje() || l.contaId || l.fixoId || l.parcelas) continue;
-    const nome = l.desc || l.cat, g = grupos[semAcento(nome)] ||= { nome, n: 0, ultimo: l };
-    g.n++;
-    if (l.data >= g.ultimo.data) g.ultimo = l;
-  }
-  return Object.values(grupos).filter(g => g.n > 1).sort((a, b) => b.n - a.n).slice(0, 5);
-}
-acoes.repetir = (_, id) => {
-  const l = achar('lanc', id), meio = meioDe(l);
-  formLanc(null, meio === 'cartao' ? 'cartao' : '');
-  const f = $('#form');
-  f.elements.tipo.value = 'saida';
-  f.elements.area.value = l.area || 'pessoal';
-  if (meio !== 'fora') f.elements.meio.value = meio;
-  f.elements.area[0].onchange();
-  f.elements.meio[0].onchange();
-  f.elements.cat.value = l.cat;
-  f.elements.desc.value = l.desc || '';
-  if (meio === 'cartao') f.elements.cartao.value = cartaoDe(l);
-  f.elements.data.value = hoje();
-  f.elements.valor.value = '';
-};
 
 const botoesRelatorio = () => `<div class="acoes relatorio">${botao('planilhaMes', '', '📄 Planilha do mês')}${botao('pdfMes', '', '🖨️ Relatório em PDF')}</div>`;
 const mesDoRelatorio = () => aba === 'cartao' ? mesFatura : mes;
@@ -76,11 +49,7 @@ acoes.pdfMes = () => {
 };
 
 const telaExtrato = telas.lanc, telaCartao = telas.cartao;
-telas.lanc = () => {
-  const rep = maisRepetidos();
-  const atalhos = rep.length ? `<small>Repetir um gasto</small><div class="repetir">${rep.map(g => botao('repetir', g.ultimo.id, esc(g.nome))).join('')}</div>` : '';
-  return trocaExtrato() + atalhos + telaExtrato() + botoesRelatorio();
-};
+telas.lanc = () => trocaExtrato() + telaExtrato() + botoesRelatorio();
 telas.cartao = () => trocaExtrato() + telaCartao() + botoesRelatorio();
 
 /* ---------- Contas: acerto da conta dividida ---------- */

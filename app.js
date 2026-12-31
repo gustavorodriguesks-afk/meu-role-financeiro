@@ -575,7 +575,7 @@ const telas = {
     const vistos = filtro === 'tudo' ? l : l.filter(x => (x.tipo === 'entrada') === (filtro === 'entrada'));
     return `<div class="linha"><h2>Lançamentos do mês</h2>${botao('novoLanc', '', '+ Lançamento')}</div>
       ${!l.length ? nada('Nada lançado neste mês. Toque em + Lançamento para começar.') : `
-      ${resumo([['Entradas', brl(ent), 'pos'], ['Saídas', brl(sai), 'neg'], ['Resultado', brl(ent - sai), ent < sai ? 'neg' : 'pos']])}
+      ${resumo([['Entradas', brl(ent), 'pos'], ['Saídas', brl(sai), 'neg'], ['Resultado', brl(ent - sai), ent < sai ? 'neg' : 'pos']]).replace('card resumo', 'card resumo compacto')}
       <div class="filtros">${[['tudo', 'Tudo'], ['entrada', 'Entradas'], ['saida', 'Saídas']].map(([k, t]) => `<button data-a="filtro" data-v="${k}" class="${k === filtro ? 'on' : ''}">${t}</button>`).join('')}</div>
       <input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar lançamentos">
       ${vistos.length ? planilha(vistos, filtro === 'entrada' ? soma(tipoDe(vistos, 'entrada')) : saidas(vistos)).replace('Soma dos gastos', filtro === 'entrada' ? 'Soma das entradas' : 'Soma dos gastos') : nada('Nada deste tipo no mês.')}

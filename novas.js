@@ -157,6 +157,55 @@ acoes.proximos = () => {
   janela('📅 Próximos meses', `<p class="fraco">O que já está marcado para pagar, sem contar os gastos do dia a dia.</p>${linhas.join('')}`);
 };
 
+/* ---------- compras no mercado ---------- */
+// A lista fica guardada até a pessoa limpar; é só uma calculadora, não mexe no saldo.
+const totalItem = i => Math.round(i.qtd * i.valor);
+acoes.mercado = () => {
+  const itens = db.mercado || [];
+  janela('🛒 Compras no mercado', `<div class="resultado"><strong>${brl(itens.reduce((t, i) => t + totalItem(i), 0))}</strong><small>${itens.length} ${itens.length === 1 ? 'produto' : 'produtos'} na lista</small></div>` +
+    campo('nome', 'Produto', '', 'placeholder="Ex.: Arroz" autocomplete="off" maxlength="40" required') +
+    `<div class="lado">${campo('qtd', 'Quantidade', '1', 'inputmode="decimal" autocomplete="off" required')}${campo('valor', 'Valor de cada', '', 'inputmode="decimal" placeholder="0,00" autocomplete="off" required')}</div>
+    <p class="erro"></p><button class="ok largo">+ Adicionar</button>` +
+    itens.map(i => `<div class="linha info"><span>${esc(i.nome)}<small>${String(i.qtd).replace('.', ',')} × ${brl(i.valor)}</small></span><b>${brl(totalItem(i))}</b><button type="button" class="tirar" data-a="tirarItem" data-id="${esc(i.id)}" aria-label="Tirar ${esc(i.nome)}">✕</button></div>`).reverse().join('') +
+    (itens.length ? '<h4>Passou no caixa?</h4><button type="button" class="largo" data-a="lancarMercado">💵 Lançar como gasto</button><button type="button" class="largo" data-a="lancarMercado" data-v="cartao">💳 Lançar no cartão</button><button type="button" class="largo" data-a="limparMercado">🗑️ Limpar lista</button>' : ''));
+  const f = $('#form');
+  f.onsubmit = e => {
+    e.preventDefault();
+    const nome = f.elements.nome.value.trim(), qtd = Number(f.elements.qtd.value.trim().replace(',', '.')), valor = centavos(f.elements.valor.value);
+    const erro = !nome ? 'Escreva o produto.' : !(qtd > 0) ? 'Digite a quantidade, como 2 ou 0,5.' : valorOk(valor);
+    if (erro) return void (f.querySelector('.erro').textContent = erro);
+    (db.mercado ||= []).push({ id: uid(), nome, qtd, valor });
+    salvar();
+    tocar('clique');
+    acoes.mercado();
+    $('#form').elements.nome.focus();
+  };
+};
+// Abre o lançamento preenchido; quem salva é a pessoa. A lista só sai quando ela limpar.
+acoes.lancarMercado = meio => {
+  const lista = db.mercado || [], valor = lista.reduce((t, i) => t + totalItem(i), 0);
+  // Os produtos vão junto com o gasto, para a setinha do Extrato mostrar, como na foto da nota.
+  const itens = lista.map(i => ({ nome: (i.qtd === 1 ? '' : String(i.qtd).replace('.', ',') + 'x ') + i.nome, valor: totalItem(i) }));
+  $('#modal').close();
+  preencher({ meio: meio || 'digital', cat: 'Mercado', valor, desc: 'Compras no mercado' });
+  const f = $('#form'), gravarGasto = f.onsubmit;
+  f.onsubmit = e => {
+    const antes = db.lanc.length;
+    gravarGasto(e);
+    const novos = db.lanc.slice(antes).filter(l => l.tipo === 'saida');
+    if (!novos.length) return;
+    novos.forEach(l => l.itens = itens);
+    salvar();
+  };
+};
+acoes.tirarItem = (_, id) => { db.mercado = db.mercado.filter(i => i.id !== id); salvar(); acoes.mercado(); };
+acoes.limparMercado = () => {
+  if (!confirm('Limpar a lista de compras?')) return;
+  db.mercado = [];
+  salvar();
+  acoes.mercado();
+};
+
 /* ---------- simular compra ---------- */
 // Média dos últimos 3 meses fechados que tiveram movimento.
 // Cada mês: a parcela nova, mais os cartões e as contas fixas. Sem saldo, previsão de ganho ou conta avulsa.
@@ -394,7 +443,7 @@ acoes.boleto = async () => {
 
 /* ---------- nas telas ---------- */
 const FERRAMENTAS = [
-  ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas']]],
+  ['Lançar mais rápido', [['voz', '🎤', 'Falar', 'Diga o gasto em voz alta'], ['pix', '🧾', 'Comprovante', 'Lê o print do Pix'], ['boleto', '📷', 'Código de barras', 'Boleto e contas'], ['mercado', '🛒', 'Mercado', 'Soma as compras']]],
   ['Decidir melhor', [['posso', '🤔', 'Simular compra', 'Com ou sem juros'], ['proximos', '📅', 'Próximos meses', 'O que já vem'], ['guardado', '🐷', 'Guardado', 'Sua reserva'], ['salario', '💼', 'Meu salário', 'Valor e dia']]],
   ['Acompanhar', [['assinaturas', '📺', 'Assinaturas', 'Total por ano'], ['buscarTudo', '🔎', 'Buscar', 'Em todos os meses'], ['resumoMes', '📊', 'Resumo', 'Do mês da tela'], ['historicoTroca', '🔁', 'Saques', 'E depósitos, com data']]]
 ];

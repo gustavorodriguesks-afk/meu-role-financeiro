@@ -234,6 +234,7 @@ label.item-aj input[type=color]{display:block;flex:none;width:46px;height:34px;m
 .resultado{margin-top:8px;padding:12px;text-align:center;border-radius:14px;border:1px solid var(--verde);background:color-mix(in srgb,var(--verde) 12%,transparent)}
 .resultado strong{display:block;font:700 34px Georgia,serif;color:var(--verde);line-height:1.2}
 .resultado.ruim{border-color:var(--vermelho);background:color-mix(in srgb,var(--vermelho) 12%,transparent)}.resultado.ruim strong{color:var(--vermelho)}
+.card.devo{border-color:var(--cor)}.card.devo .valor{font-size:24px;white-space:nowrap}.card.devo .sobra{border-top:1px solid #ffffff26;margin-top:10px;padding-top:10px}
 .por-dia{margin-top:8px;font-size:15px;text-align:center;color:var(--fraco)}.por-dia b{color:var(--txt)}
 .receber{margin-top:8px}
 .card>.linha+.linha{border-top:1px solid color-mix(in srgb,var(--linha) 55%,transparent);margin-top:8px;padding-top:8px}
@@ -412,3 +413,11 @@ html.letra-grande #tela,html.letra-grande #form{zoom:1.15}
 .acoes.rapidas .sair:active{box-shadow:0 0 0 3px #ff8a8077;border-color:#ff8a80}
 .duo{position:relative}.duo .troca-dinheiro{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;padding:0;border-radius:50%;border:2px solid var(--cor);font-size:15px;box-shadow:0 3px 10px #0007;z-index:1}
 .duo .troca-dinheiro:active{transform:scale(.9)}
+/* cards de dinheiro compactos */
+.duo .card.saldo{padding:7px 10px 8px}.duo .card.saldo .emoji.grandao{display:inline;font-size:13px;margin-right:4px}.duo .card.saldo small{font-size:12px;padding-right:26px}.duo .card.saldo b{font-size:18px;line-height:1.25}
+.duo .card.saldo .lapis{top:4px;right:4px;padding:0;width:26px;height:24px;min-height:0;font-size:12px}
+.duo .troca-dinheiro{width:28px;height:28px;margin:-14px;min-height:0;font-size:12px}
+.card.devo{padding:9px 12px}.card.devo .linha{font-size:14px}.card.devo .linha small{font-size:12px}.card.devo .valor{font-size:18px}.card.devo .sobra{margin-top:6px;padding-top:6px}
+/* os sacos de dinheiro cabem inteiros mesmo sem a barrinha */
+.topo-inicio:has(.moedas){min-height:148px}
+.conta-mes .resultado{padding:8px}.conta-mes .resultado strong{font-size:24px}

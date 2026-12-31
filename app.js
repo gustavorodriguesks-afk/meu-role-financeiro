@@ -152,6 +152,16 @@ function mesAtivo() {
   while (db.fechados[m]) m = proximoMes(m);
   return m;
 }
+// Com quanto um mês finalizado terminou. Lançar ou pagar depois do fechamento muda o valor; o lápis (ajuste de hoje) não.
+function fimDoMes(m, meio) {
+  const f = db.fechados[m], ate = saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) <= m));
+  f.base ??= {};
+  f.base[meio] ??= f[meio] - ate; // mês finalizado antes desta versão: vale o que foi guardado
+  return f.base[meio] + ate;
+}
+// Lançamento novo nunca cai em mês finalizado: vai para o primeiro dia do mês que está aberto.
+// Compra no cartão fica na data dela, que é o que decide a fatura.
+const dataAberta = data => db.fechados[data.slice(0, 7)] ? (mesAtivo() === hoje().slice(0, 7) ? hoje() : mesAtivo() + '-01') : data;
 const nomeMes = m => new Date(m + '-01T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 function contasAbertas() {
   const atual = mesAtivo();
@@ -330,7 +340,7 @@ const telas = {
     const semSaldo = mes > esteMes || mes < (db.saldosAplicados || hoje()).slice(0, 7);
     const l = mes > esteMes ? [] : doMes(mes), ent = soma(tipoDe(l, 'entrada')), sai = saidas(l);
     // Mês que já passou mostra o dinheiro como ficou no fim dele.
-    const saldoNoMes = meio => fechado ? fechado[meio] : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
+    const saldoNoMes = meio => fechado ? fimDoMes(mes, meio) : saldoDe(meio) - saldoAte(db.lanc.filter(x => meioDe(x) === meio && x.data.slice(0, 7) > mes));
     const digital = saldoNoMes('digital'), fisico = saldoNoMes('fisico'), saldo = digital + fisico;
     const guardado = agora ? db.metas.reduce((s, m) => s + m.guardado, 0) : 0;
     const abertas = agora ? contasAbertas() : [], aPagar = soma(abertas.filter(c => !c.outra));
@@ -360,7 +370,7 @@ const telas = {
     // A barrinha acompanha as Saídas do mês: que parte do dinheiro já saiu.
     const usado = sai > 0 ? Math.min(100, sai / (sai + Math.max(0, saldo)) * 100) : 0;
     // O que sobrou do mês anterior, quando ele foi finalizado. Só mostra: já está dentro do dinheiro que você tem.
-    const mesAnterior = somaMes(mes + '-01', -1).slice(0, 7), antes = db.fechados[mesAnterior], sobrou = antes ? antes.digital + antes.fisico : 0;
+    const mesAnterior = somaMes(mes + '-01', -1).slice(0, 7), antes = db.fechados[mesAnterior], sobrou = antes ? fimDoMes(mesAnterior, 'digital') + fimDoMes(mesAnterior, 'fisico') : 0;
     const curto = m => new Date(m + '-01T12:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
     const nomeSo = nomeMes(mes).split(' ')[0];
 
@@ -378,16 +388,19 @@ const telas = {
 
     // Conta montada de cima para baixo: o que você tem, menos o que falta pagar.
     const passo = (sinal, rotulo, v, cls = '', fmt = brl) => `<div class="passo-conta"><i>${sinal}</i><span>${rotulo}</span><b class="${cls}">${fmt(v)}</b></div>`;
-    const diasRestantes = mes === hoje().slice(0, 7) ? new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate() - Number(hoje().slice(8)) + 1 : 0;
     const conta = !previsao ? '' : `<h2>${futuro ? 'Previsão de ' + nomeSo : 'Até o fim de ' + nomeSo}</h2><div class="card conta-mes">
       ${passo('', 'Meu saldo', saldo, saldo < 0 ? 'neg' : '', saldoBR)}
       ${passo('−', 'Contas a pagar', vemAi)}
       ${passo('−', 'Cartões a pagar', cartaoVem)}
       ${guardado ? passo('−', 'Guardado', guardado) : ''}
-      <div class="resultado ${resto < 0 ? 'ruim' : ''}"><small>${resto < 0 ? 'O saldo não cobre o que falta pagar.' : totalVem ? 'Depois de pagar tudo do mês.' : 'Nada pendente neste mês.'}</small></div>
-      ${agora && resto > 0 && diasRestantes > 1 ? `<div class="por-dia">Dá para gastar <b>${saldoBR(Math.floor(resto / diasRestantes))}</b> por dia nos ${diasRestantes} dias que faltam.</div>` : ''}
+      <div class="resultado ${resto < 0 ? 'ruim' : ''}"><strong>${saldoBR(Math.abs(resto))}</strong><small>${resto < 0 ? 'O saldo não cobre o que falta pagar.' : totalVem ? 'Depois de pagar tudo do mês.' : 'Nada pendente neste mês.'}</small></div>
       ${agora && aReceber ? `<div class="por-dia">Recebendo dos clientes, ${resto + aReceber < 0 ? 'ainda faltam' : 'sobram'} <b>${saldoBR(Math.abs(resto + aReceber))}</b>.</div>` : ''}
       ${futuro ? '<div class="por-dia">Não desconta o que ainda falta pagar nos meses antes deste.</div>' : ''}</div>`;
+
+    // O que ainda falta pagar no mês da tela, qualquer que seja: faturas em aberto mais contas. Pagou, sai daqui.
+    const devoContas = soma(contasDoMes(mes).filter(c => !c.pago && !c.outra).map(c => ({ valor: valorConta(achar('contas', c.id), c.venc, hoje()) })));
+    const devoCartoes = CARTOES.reduce((t, n) => t + faturaAberta(mes, n), 0);
+    const devo = `<div class="card devo"><div class="linha"><span>Você deve em ${nomeSo}<small>Cartões ${brl(devoCartoes)} · Contas ${brl(devoContas)}</small></span><b class="valor">${brl(devoCartoes + devoContas)}</b></div>${previsao ? `<div class="linha sobra"><span>${(resto < 0 ? 'Quanto falta' : 'Quanto sobra') + (futuro ? ' em ' + nomeSo : '')}</span><b class="valor ${resto < 0 ? 'neg' : ''}">${saldoBR(Math.abs(resto))}</b></div>` : ''}</div>`;
 
     // Entradas, saídas e resultado, comparados com o mês anterior.
     const doAnterior = doMes(mesAnterior);
@@ -398,8 +411,7 @@ const telas = {
     };
     const numeros = `<h2>Movimento de ${nomeSo}</h2><div class="duo"><div class="card"><small>Entradas</small><b class="pos">${brl(ent)}</b>${variacao(ent, soma(tipoDe(doAnterior, 'entrada')), true)}</div>
       <div class="card"><small>Saídas</small><b class="neg">${brl(sai)}</b>${variacao(sai, saidas(doAnterior), false)}</div></div>
-      <div class="card"><div class="linha"><span>Resultado do mês<small>entradas menos saídas</small></span><b class="valor ${ent < sai ? 'neg' : 'pos'}">${ent > sai ? '+' : ''}${brl(ent - sai)}</b></div>
-      ${antes ? `<div class="linha"><span>Sobrou de ${nomeMes(mesAnterior).split(' ')[0]}<small>já está no saldo</small></span><b class="valor ${sobrou < 0 ? 'neg' : ''}">${saldoBR(sobrou)}</b></div>` : ''}</div>`;
+      <div class="card"><div class="linha"><span>Balanço do mês<small>entradas menos saídas</small></span><b class="valor ${ent < sai ? 'neg' : 'pos'}">${ent > sai ? '+' : ''}${brl(ent - sai)}</b></div></div>`;
 
     const abrev = c => { const n = c / 100; return !n ? '–' : n >= 1000 ? (n / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(n)); };
     // Gráfico dos 6 meses: destaque no mês da tela, linhas de referência e a média do que sobrou.
@@ -412,16 +424,17 @@ const telas = {
         <div class="barras">${barraG(x.e, 'ent')}${barraG(x.s, 'sai')}</div><small>${curto(x.m)}</small><em class="pos">${abrev(x.e)}</em><em class="neg">${abrev(x.s)}</em></div>`).join('')}</div>
       <small class="graf-nota">k = mil reais</small></div>`;
     const totalCats = soma(gastos);
-    return `<div class="topo-inicio">${agora ? `<div class="oi">Oi${localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome')) : ''} 👋</div>` : ''}
-      <small>${previsao ? (resto < 0 ? 'Quanto falta' : 'Quanto sobra') + (futuro ? ' em ' + nomeSo : '') : 'Saldo no fim de ' + nomeSo}</small>
-      <div class="grande ${(previsao ? resto : saldo) < 0 ? 'neg' : ''}">${saldoBR(previsao ? Math.abs(resto) : saldo)}</div>${moedas(saldo)}
-      ${previsao ? `<small class="saldo-topo">${futuro ? 'Saldo previsto' : 'Meu saldo'} <b>${saldoBR(saldo)}</b></small>` : ''}
+    return `<div class="topo-inicio"><div class="oi">Oi${localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') ? ', ' + esc(localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome')) : ''} 👋</div>
+      <small>${futuro ? 'Saldo previsto' : previsao ? 'Meu saldo' : 'Saldo no fim de ' + nomeSo}</small>
+      <div class="grande ${saldo < 0 ? 'neg' : ''}">${saldoBR(saldo)}</div>${moedas(saldo)}
       ${semSaldo && !fechado ? '' : `<div class="medidor"><i style="width:${usado}%"></i></div>${sai ? `<small>${Math.round(usado)}% do dinheiro do mês já saiu</small>` : ''}`}</div>
-    ${alertas}
-    ${proximas.length ? `<div class="linha"><h2>Próximas contas</h2>${botao('aba', '', 'Ver todas', 'ver-todas').replace('data-id=""', 'data-v="contas"')}</div>` + proximas.slice(0, 3).map(c => c.fatura ? itemFatura(c) : itemConta(c)).join('') : ''}
     <div class="duo">${Object.entries({ digital, fisico }).map(([k, v]) =>
       `<div class="card saldo">${agora ? `<button class="lapis" data-a="ajustarSaldo" data-v="${k}" aria-label="Editar dinheiro ${MEIOS[k].toLowerCase()}">✎</button>` : ''}
       <span class="emoji grandao">${k === 'digital' ? '📲' : '💵'}</span><small>Dinheiro ${MEIOS[k].toLowerCase()}</small><b class="${v < 0 ? 'neg' : ''}">${saldoBR(v)}</b></div>`).join('')}${agora ? '<button type="button" class="troca-dinheiro" data-a="saque" aria-label="Saque ou depósito" title="Saque ou depósito">🔁</button>' : ''}</div>
+    ${devo}
+    ${alertas}
+    ${proximas.length ? `<div class="linha"><h2>Próximas contas</h2>${botao('aba', '', 'Ver todas', 'ver-todas').replace('data-id=""', 'data-v="contas"')}</div>` + proximas.slice(0, 3).map(c => c.fatura ? itemFatura(c) : itemConta(c)).join('') : ''}
+    ${antes ? `<div class="card linha sobrou"><span>Sobrou de ${nomeMes(mesAnterior).split(' ')[0]}<small>já está no saldo</small></span><b class="valor ${sobrou < 0 ? 'neg' : 'pos'}">${saldoBR(sobrou)}</b></div>` : ''}
     ${conta}
     ${agora ? `<div class="card linha receber"><span>A receber<small>o que os clientes ainda devem</small></span><b class="valor pos">${brl(aReceber)}</b></div>` : ''}
     ${fechado ? `<div class="card fechamento"><b>✓ Mês finalizado</b>
@@ -623,7 +636,7 @@ function formLanc(l, meio) {
     dinheiro('valor', 'Valor', l?.valor) +
     (l ? '' : '<label class="marca"><input type="checkbox" name="fixo"> Gasto fixo (repete todo mês, sem parcelas)</label>') +
     (l && (l.fixoId || (l.grupo && !l.parcelas)) ? '' : campo('parcelas', 'Parcelas (ex.: 3, ou 2/3 se já está na 2ª)', l?.parcelas ? l.parcela + '/' + l.parcelas : 1, 'autocomplete="off" required') + '<p id="total" class="total"></p>') +
-    campo('data', 'Data do gasto ou da entrada', l?.data || dataPadrao(), 'type="date" required') + '<label>Categoria<select name="cat"></select></label>' +
+    campo('data', 'Data do gasto ou da entrada', l?.data || (meio === 'cartao' ? dataPadrao() : dataAberta(dataPadrao())), 'type="date" required') + '<label>Categoria<select name="cat"></select></label>' +
     campo('desc', 'Descrição', l?.desc) +
     lista('cartao', 'Qual cartão', CARTOES.map(c => [c, c]), l && cartaoDe(l)),
     d => {
@@ -633,16 +646,17 @@ function formLanc(l, meio) {
       if (!n) return 'Em parcelas, digite 3 (nenhuma paga) ou 2/3 (está na 2ª de 3).';
       if (d.meio === 'cartao' && d.tipo !== 'saida') return 'No cartão só entra gasto. Escolha Saída.';
       if (d.meio === 'cartao') mesFatura = faturaDe(d.data);
+      const quando = !l && d.meio !== 'cartao' ? dataAberta(d.data) : d.data;
       const base = { tipo: d.tipo, meio: d.meio, area: d.area, cat: d.cat, cartao: d.meio === 'cartao' ? d.cartao : '' };
       if (l) return void editarLanc(l, { ...base, valor, desc: d.desc.trim() }, d.data, d.tipo === 'entrada' || (!doCartao && !l?.parcelas) || d.parcelas === undefined ? null : [atual, n]);
-      if (fixo) return void db.fixos.push({ id: uid(), inicio: d.data, n: 0, base: { ...base, valor, desc: d.desc.trim() } });
+      if (fixo) return void db.fixos.push({ id: uid(), inicio: quando, n: 0, base: { ...base, valor, desc: d.desc.trim() } });
       const grupo = n > 1 ? uid() : undefined;
       // Só cria da parcela atual em diante; as anteriores já foram pagas.
       for (let i = atual; i <= n; i++) db.lanc.push({
         id: uid(), ...base, grupo, valor,
         ...(n > 1 && { parcela: i, parcelas: n, antes: (atual - 1) * valor, compra: atual === 1 ? d.data : undefined }),
         desc: d.desc.trim(),
-        data: somaMes(d.data, i - atual)
+        data: somaMes(quando, i - atual)
       });
     });
   const f = $('#form'), sel = f.elements.cat;
@@ -744,7 +758,7 @@ function formTrab(t) {
         return void Object.assign(t, dados);
       }
       db.trabalhos.push({ id, ...dados });
-      if (sinal) db.lanc.push({ id: uid(), trabalhoId: id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Sinal', valor: sinal, desc: 'Sinal - ' + dados.cliente, data: hoje() });
+      if (sinal) db.lanc.push({ id: uid(), trabalhoId: id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Sinal', valor: sinal, desc: 'Sinal - ' + dados.cliente, data: dataAberta(hoje()) });
     });
 }
 
@@ -816,7 +830,7 @@ const acoes = {
     const faltam = contasDoMes(mes).filter(c => !c.pago && !c.outra).length;
     if (!confirm(`Finalizar ${nomeMes(mes)}?\n\nSobra ${brl(digital + fisico)}, que passa para ${nomeMes(proximoMes(mes))}.`
       + (faltam ? `\n\nAtenção: ${faltam} conta(s) sua(s) deste mês ainda não foram pagas.` : ''))) return;
-    db.fechados[mes] = { digital, fisico, entradas: soma(tipoDe(doPeriodo, 'entrada')), saidas: saidas(doPeriodo), data: hoje() };
+    db.fechados[mes] = { digital, fisico, entradas: soma(tipoDe(doPeriodo, 'entrada')), saidas: saidas(doPeriodo), data: hoje(), base: { digital: db.inicial || 0, fisico: db.inicialFisico || 0 } };
     mes = proximoMes(mes);
     salvar();
     tocar('fechamento');
@@ -833,7 +847,7 @@ const acoes = {
   // Um toque marca a fatura do cartão como paga; outro desfaz. Os dois cartões saem do seu dinheiro digital.
   pagarFatura: nome => {
     const falta = faturaAberta(mesFatura, nome);
-    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: hoje() }), tocar('pagamento');
+    if (falta) db.lanc.push({ id: uid(), tipo: 'fatura', faturaMes: mesFatura, cartao: nome, meio: 'digital', cat: 'Fatura do cartão', valor: falta, desc: 'Pagamento ' + nome, data: dataAberta(hoje()) }), tocar('pagamento');
     else return comDesfazer('Fatura desmarcada', () => db.lanc = db.lanc.filter(l => !(l.tipo === 'fatura' && l.faturaMes === mesFatura && cartaoDe(l) === nome)));
     salvar();
   },
@@ -901,10 +915,10 @@ const acoes = {
   pagarConta: (mesRef, id) => {
     const c = achar('contas', id);
     abrir('Pagar ' + esc(c.nome), dinheiro('valor', 'Valor pago', valorConta(c, somaMes(mesRef + '-01', 0, c.dia), hoje())) +
-      lista('meio', 'Pago com', [...Object.entries(MEIOS), ['fora', 'Outro dinheiro (não desconta)']], c.outra ? 'fora' : 'digital') + campo('data', 'Data do pagamento', hoje(), 'type="date" required'), d => {
+      lista('meio', 'Pago com', [...Object.entries(MEIOS), ['fora', 'Outro dinheiro (não desconta)']], c.outra ? 'fora' : 'digital') + campo('data', 'Data do pagamento', dataAberta(hoje()), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
-      db.lanc.push({ id: uid(), contaId: c.id, contaMes: mesRef, meio: d.meio, tipo: 'saida', area: c.area, cat: c.area === 'pessoal' ? 'Contas da casa' : 'Outros', valor, desc: c.nome, data: d.data });
+      db.lanc.push({ id: uid(), contaId: c.id, contaMes: mesRef, meio: d.meio, tipo: 'saida', area: c.area, cat: c.area === 'pessoal' ? 'Contas da casa' : 'Outros', valor, desc: c.nome, data: dataAberta(d.data) });
     });
     const f = $('#form');
     if (c.desconto) f.elements.data.onchange = () => f.elements.valor.value = paraCampo(valorConta(c, somaMes(mesRef + '-01', 0, c.dia), f.elements.data.value));
@@ -921,10 +935,10 @@ const acoes = {
   apagarTrab: (_, id) => apagar('trabalhos', id, 'Cliente cancelado. O sinal e os pagamentos saíram junto'),
   receber: (_, id) => {
     const t = achar('trabalhos', id), falta = t.total - recebido(t);
-    abrir('Receber de ' + esc(t.cliente), dinheiro('valor', 'Valor recebido', falta) + listaMeio() + campo('data', 'Data', hoje(), 'type="date" required'), d => {
+    abrir('Receber de ' + esc(t.cliente), dinheiro('valor', 'Valor recebido', falta) + listaMeio() + campo('data', 'Data', dataAberta(hoje()), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
-      db.lanc.push({ id: uid(), trabalhoId: t.id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Serviço', valor, desc: 'Serviço - ' + t.cliente, data: d.data });
+      db.lanc.push({ id: uid(), trabalhoId: t.id, meio: d.meio, tipo: 'entrada', area: 'estudio', cat: 'Serviço', valor, desc: 'Serviço - ' + t.cliente, data: dataAberta(d.data) });
     });
   },
   novoLimite: () => formLimite(),
@@ -1089,6 +1103,8 @@ if (inicio && db.saldosAplicados !== inicio.id) {
 }
 aplicarConfig();
 mesFatura = faturaDe(hoje());
+// Marca os meses já finalizados antes de qualquer lançamento novo.
+Object.keys(db.fechados).forEach(m => ['digital', 'fisico'].forEach(k => fimDoMes(m, k)));
 if (gerarFixos()) salvar();
 mes = mesAtivo();
 mesContas = mesSeguinte();

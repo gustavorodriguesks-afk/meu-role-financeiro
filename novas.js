@@ -120,11 +120,11 @@ acoes.pix = () => {
 // Só muda o dinheiro de lugar: os tipos 'manda' e 'recebe' ficam fora de entradas, saídas e categorias.
 acoes.saque = () => {
   abrir('Saque ou depósito', botoes('de', 'O que você fez', [['digital', 'Saquei (digital → físico)'], ['fisico', 'Depositei (físico → digital)']], 'digital') +
-    dinheiro('valor', 'Valor') + campo('data', 'Data', hoje(), 'type="date" required'), d => {
+    dinheiro('valor', 'Valor') + campo('data', 'Data', dataAberta(hoje()), 'type="date" required'), d => {
       const valor = centavos(d.valor);
       if (valorOk(valor)) return valorOk(valor);
       const troca = uid(), para = d.de === 'digital' ? 'fisico' : 'digital';
-      const base = { valor, data: d.data, troca, area: 'pessoal', cat: 'Outros' };
+      const base = { valor, data: dataAberta(d.data), troca, area: 'pessoal', cat: 'Outros' };
       db.lanc.push({ id: uid(), tipo: 'manda', meio: d.de, desc: 'Saque/depósito', ...base }, { id: uid(), tipo: 'recebe', meio: para, desc: 'Saque/depósito', ...base });
     });
 };

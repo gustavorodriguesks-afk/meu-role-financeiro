@@ -343,7 +343,7 @@ const PASSOS = [
       ['tutorial', 'Agenda do Google', 'O horário vai para a sua agenda, com lembrete 2 horas antes.'],
       ['tema', 'Prazos', 'Cada card mostra a situação e quanto já foi pago. No topo, o total a receber e os filtros; a 🔎 busca um cliente.'],
       ['tutorial', 'Mais opções', 'Toque no card para ver Agenda, Editar e Cancelar.'],
-      ['baixar', 'Calendário à parte', 'Em Ferramentas, “Baixar só o calendário” cria um ícone que abre o calendário com os clientes. Troque o mês nas setas dele.']],
+      ['baixar', 'Calendário à parte', 'Em Ferramentas, “Baixar a Agenda” cria um ícone que abre o calendário com os clientes. Troque o mês nas setas dele.']],
     dica: 'O que falta receber também aparece no Início, em “A receber”.' },
   { titulo: 'Ajustes', icone: "⚙️", area: "Do seu jeito",
     para: "Aqui você muda a aparência, organiza o app e protege seus dados.",

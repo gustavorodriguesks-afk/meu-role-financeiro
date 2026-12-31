@@ -471,7 +471,7 @@ function agendaDoMes(m) {
 function doDiaHtml(d) {
   const { contas, clientes } = agendaDoMes(d.slice(0, 7));
   const bloco = (cls, titulo, lista, icone, feito, falta) => lista.length ? `<div class="cal-bloco ${cls}"><h4>${titulo}</h4>${lista.map((x, i) =>
-    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${x.hora ? esc(x.hora) + ' ' : ''}${esc(x.nome)}<small>${[x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small>${x.whats ? `<small>💬 ${esc(x.whats)}</small>` : ''}</span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
+    `<div class="cal-item ${x.estado || ''}" style="animation-delay:${i * 60}ms"><em>${icone(x)}</em><span>${esc(x.nome)}${x.hora ? ' ' + esc(x.hora) : ''}<small>${[x.estado === 'paga' ? feito + (x.pagaEm ? ' em ' + dataBR(x.pagaEm).slice(0, 5) : '') : x.estado === 'atrasada' ? falta : ''].filter(Boolean).join(' · ')}</small>${x.whats ? `<small>💬 ${esc(x.whats)}</small>` : ''}</span><b>${brl(x.valor)}</b></div>`).join('')}</div>` : '';
   const nome = new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0];
   const html = bloco('contas', '🧾 Contas a pagar', contas.filter(c => c.dia === d), c => c.icone, '✓ paga', 'atrasada') + bloco('clientes', '👤 Clientes', clientes.filter(c => c.dia === d), () => '🗓️', '✓ recebido', 'falta receber');
   return `<div class="cal-data"><b>${Number(d.slice(8))}</b><span>${nome}<small>${d === hoje() ? 'hoje' : emQuanto(d)}</small></span></div>${html || '<p class="cal-nada">Nada marcado nesse dia.</p>'}`;
@@ -496,7 +496,7 @@ function calendario() {
   return `<div class="card calendario"><div class="cal-topo"><div class="cal-mes"><button type="button" data-a="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes).split(' ')[0]}</b><button type="button" data-a="mes" data-v="1" aria-label="Próximo mês">›</button></div><small>${a} · ${conta(contas.length, 'conta', 'contas')} · ${conta(contas.filter(x => x.estado === 'paga').length, 'paga', 'pagas')} · ${conta(clientes.length, 'cliente', 'clientes')}</small></div>
     <div class="dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vazios)}${celulas}</div>
     <div class="cal-legenda"><span><i class="c"></i>Conta a pagar</span><span><i class="k"></i>Cliente</span><span><i class="p"></i>Paga ou recebida</span><span><i class="a"></i>Atrasada</span></div>
-    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div>${window.SO_CALENDARIO ? '' : botao('baixarCalendario', '', '📲 Baixar só o calendário', 'zap')}</div>`;
+    <div class="do-dia" id="doDia">${doDiaHtml(diaEscolhido)}</div>${window.SO_CALENDARIO ? '' : botao('baixarCalendario', '', '📲 Baixar a Agenda', 'zap')}</div>`;
 }
 // Troca só a lista do dia, para a tela não pular.
 acoes.diaAgenda = d => {
@@ -524,9 +524,11 @@ telas.contas = () => botao('boleto', '', '📷 Ler código de barras', 'zap') + 
 telas.lanc = () => extratoSemNovas() + trocasDoMes(mes);
 
 /* ---------- calendário à parte (calendario.html) ---------- */
+// Endereço próprio: no mesmo endereço do app o Android não deixa instalar um segundo ícone.
+const CALENDARIO = 'https://meurole-calendario.web.app/calendario.html';
 // Dentro do app instalado, o Android precisa abrir no Chrome para poder instalar o segundo ícone.
 acoes.baixarCalendario = () => {
-  const url = new URL('calendario.html', location.href);
+  const url = new URL(CALENDARIO);
   if (noNavegador()) return void (location.href = url.href);
   if (/android/i.test(navigator.userAgent)) return void (location.href = `intent://${url.host}${url.pathname}#Intent;scheme=https;package=com.android.chrome;end`);
   if (!/iphone|ipad|ipod/i.test(navigator.userAgent)) return void window.open(url.href, '_blank');
@@ -534,7 +536,10 @@ acoes.baixarCalendario = () => {
 };
 // Uma tela só: o calendário e, logo abaixo, tudo o que a aba Clientes faz.
 if (window.SO_CALENDARIO) {
-  telas.calendario = () => (noNavegador() ? cartaoInstalar(false).replace('Instalar o app', 'Instalar o calendário') : '') + calendario() + telas.clientes();
+  // Quem abriu pelo endereço antigo (dentro do app) é levado para o novo em vez de tentar instalar ali.
+  const antigo = location.hostname === 'meu-role-financeiro.web.app';
+  telas.calendario = () => (!noNavegador() ? '' : antigo ? botao('baixarCalendario', '', '📲 Instalar o calendário', 'zap')
+    : cartaoInstalar(false).replace('Instalar o app', 'Instalar o calendário')) + calendario() + telas.clientes();
   aba = 'calendario';
 }
 

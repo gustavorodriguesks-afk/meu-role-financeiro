@@ -90,10 +90,22 @@ const CINZAS = [100, 90, 74, 56, 38, 22, 8];
 const MATIZES = [0, 24, 42, 54, 90, 145, 178, 205, 232, 272, 328];
 const PALETA = [92, 82, 70, 56, 42, 28, 14].flatMap((l, i) => [hsl(0, 0, CINZAS[i]), ...MATIZES.map(h => hsl(h, 78, l))]);
 
+// Temas salvos pela pessoa: ficam junto dos dados, então vão para a nuvem e para o backup.
+const meusTemas = () => (db.meusTemas || []).filter(m => TEMAS[m.ajustes?.tema]);
+const coresDe = a => Object.keys(CORES).map(k => (a?.[k] || TEMAS[TEMAS[a?.tema] ? a.tema : 'esmeralda'][k]).toLowerCase()).join();
+const igual = a => a.tema === temaAtual() && coresDe(a) === coresDe(db.ajustes);
+const cartaoTema = (acao, v, t, nome, on) =>
+  `<button type="button" data-a="${acao}" data-v="${v}" class="${on ? 'on' : ''}" style="background:linear-gradient(160deg,${esc(t.topo)},${esc(t.bg)});color:${t.bg === '#eef4f1' ? '#10241e' : '#fff'}"><i style="background:${esc(t.card)}"></i><i style="background:${esc(t.txt)}"></i><i style="background:${esc(t.cor)}"></i><span>${nome}</span></button>`;
+const previa = () => `<div class="previa" aria-hidden="true"><small>Meu saldo</small><b>R$ 1.250,00</b><div><span>Aluguel</span><em>R$ 800,00</em></div><u></u></div>`;
+// A entrada animada só acontece ao abrir a aba ou uma subpágina, não a cada toque.
+let entrando = true;
+
 const voltar = titulo => `<div class="voltar"><button type="button" data-a="pagina" data-v="">‹ Ajustes</button><b>${titulo}</b></div>`;
 const PAGINAS = {
-  tema: () => voltar('Tema') + `<div class="temas">${Object.entries(TEMAS).map(([k, t]) =>
-    `<button data-a="tema" data-v="${k}" class="${k === temaAtual() ? 'on' : ''}"><i style="background:${t.topo}"></i><i style="background:${t.card}"></i><i style="background:${t.cor}"></i><span>${t.nome}</span></button>`).join('')}</div>`,
+  tema: () => voltar('Tema') + previa() +
+    `<h2>Prontos</h2><div class="temas">${Object.entries(TEMAS).map(([k, t]) => cartaoTema('tema', k, t, t.nome, igual({ tema: k }))).join('')}</div>
+    <h2>Meus temas</h2>${meusTemas().length ? `<div class="temas">${meusTemas().map(m => `<div class="meu">${cartaoTema('usarTema', m.id, { ...TEMAS[m.ajustes.tema], ...m.ajustes }, esc(m.nome), igual(m.ajustes))}<button type="button" class="tirar" data-a="apagarTema" data-v="${m.id}" aria-label="Apagar tema">✕</button></div>`).join('')}</div>` : '<p class="fraco">Monte suas cores em “Cores” e guarde aqui com o nome que quiser.</p>'}
+    <button type="button" class="ok salvar-tema" data-a="salvarTema">＋ Salvar as cores de agora como meu tema</button>`,
   cores: () => voltar('Cores') + `<div class="alvos">${Object.entries(CORES).map(([k, t]) =>
       `<button data-a="alvo" data-v="${k}" class="${k === alvo ? 'on' : ''}"><i style="background:${esc(corAtual(k))}"></i>${t}</button>`).join('')}</div>
     <div class="paleta">${PALETA.map(c => `<button data-a="cor" data-v="${c}" class="${c === corAtual(alvo).toLowerCase() ? 'on' : ''}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div>
@@ -110,10 +122,15 @@ const PAGINAS = {
 };
 
 telas.ajustes = () => {
-  if (PAGINAS[pagina]) return PAGINAS[pagina]();
+  const classe = entrando ? 'aj entra' : 'aj';
+  entrando = false;
+  if (PAGINAS[pagina]) return `<div class="${classe}">${PAGINAS[pagina]()}</div>`;
+  const quem = localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') || '';
   const som = localStorage.getItem('meucaixa.som') !== 'nao';
   const temSync = typeof usuario !== 'undefined';
-  return grupo('Aparência',
+  return `<div class="${classe}"><div class="vitrine"><div class="quem"><i>${esc((quem[0] || '$').toUpperCase())}</i><div><b>${quem ? esc(quem) : 'Seu app'}</b><small>Deixe com a sua cara</small></div></div>
+    <div class="trocar">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" data-a="tema" data-v="${k}" class="${k === temaAtual() ? 'on' : ''}" style="background:linear-gradient(135deg,${t.topo} 50%,${t.cor} 50%)" aria-label="Tema ${t.nome}"></button>`).join('')}</div></div>` +
+    grupo('Aparência',
       linha('tema', 'Tema', 'pagina', { v: 'tema', fim: TEMAS[temaAtual()].nome + ' ›' }) +
       linha('cores', 'Cores', 'pagina', { v: 'cores', fim: Object.keys(CORES).map(k => `<i style="background:${esc(corAtual(k))}"></i>`).join('') + ' ›' }) +
       linha('foto', 'Fundo das telas', 'pagina', { v: 'fundo', sub: 'Uma foto para todas ou uma por aba' })) +
@@ -138,7 +155,7 @@ telas.ajustes = () => {
       linha('subir', 'Indicar o app', 'indicar', { sub: 'Mande o link pelo WhatsApp' }) +
       linha('email', 'Falar com o suporte', 'suporte', { sub: SUPORTE }) +
       linha('copiar', 'Copiar o e-mail do suporte', 'copiarSuporte', { fim: '' })) +
-    `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div>`;
+    `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div></div>`;
 };
 
 /* ---------- preferências deste aparelho ---------- */
@@ -347,7 +364,7 @@ const PASSOS = [
     dica: 'O que falta receber também aparece no Início, em “A receber”.' },
   { titulo: 'Ajustes', icone: "⚙️", area: "Do seu jeito",
     para: "Aqui você muda a aparência, organiza o app e protege seus dados.",
-    como: ["Abra a aba Ajustes, no rodapé.", "Escolha um tema ou monte suas cores.", "Baixe um backup de vez em quando."], resumo: 'Deixe o app com a sua cara e cuide dos seus dados.',
+    como: ["Abra a aba Ajustes, no rodapé.", "Escolha um tema ou monte suas cores e salve como seu tema.", "Baixe um backup de vez em quando."], resumo: 'Deixe o app com a sua cara e cuide dos seus dados.',
     exemplo: `<div class="bolinhas" aria-hidden="true">${Object.values(TEMAS).map(t => `<i style="background:linear-gradient(135deg,${t.topo} 50%,${t.cor} 50%)"></i>`).join('')}</div>`,
     itens: [['cores', 'Aparência', 'Temas, cores à escolha e foto de fundo, uma para todas as abas ou uma por aba.'],
       ['categoria', 'Categorias', 'Crie as suas.'],
@@ -493,7 +510,21 @@ document.addEventListener('touchend', e => {
 });
 
 Object.assign(acoes, {
-  pagina: nome => { pagina = nome; desenhar(); scrollTo(0, 0); },
+  pagina: nome => { pagina = nome; entrando = true; desenhar(); scrollTo(0, 0); },
+  usarTema: id => { const m = meusTemas().find(x => x.id === id); if (m) { db.ajustes = { ...m.ajustes }; salvar(); } },
+  salvarTema: () => abrir('Salvar meu tema', campo('nome', 'Nome do tema', `Meu tema ${meusTemas().length + 1}`, 'required maxlength="18"'), d => {
+    const nome = d.nome.trim();
+    if (!nome) return 'Escreva um nome para o tema.';
+    const ajustes = { ...db.ajustes, tema: temaAtual() };
+    // Mesmo nome substitui o tema antigo.
+    db.meusTemas = [...meusTemas().filter(m => m.nome.toLowerCase() !== nome.toLowerCase()), { id: uid(), nome, ajustes }];
+  }),
+  apagarTema: id => {
+    const m = meusTemas().find(x => x.id === id);
+    if (!m || !confirm(`Apagar o tema ${m.nome}? As cores em uso continuam como estão.`)) return;
+    db.meusTemas = meusTemas().filter(x => x.id !== id);
+    salvar();
+  },
   alvo: nome => { alvo = nome; desenhar(); },
   cor: c => { db.ajustes = { ...db.ajustes, tema: temaAtual(), [alvo]: c }; salvar(); },
   tutorial: () => { parada = 0; mostrarTour(); },
@@ -546,7 +577,7 @@ for (const tipo of ['input', 'change']) document.addEventListener(tipo, e => {
 });
 
 const irPara = acoes.aba;
-acoes.aba = v => { pagina = ''; irPara(v); };
+acoes.aba = v => { pagina = ''; entrando = true; irPara(v); };
 
 window.aplicarTema = aplicarTema;
 desenhar();

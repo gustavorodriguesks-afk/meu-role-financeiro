@@ -151,10 +151,31 @@ label.item-aj input[type=color]{display:block;flex:none;width:46px;height:34px;m
 .chave::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:transform .2s}
 .chave.on{background:var(--cor)}.chave.on::after{transform:translateX(18px)}
 .voltar{display:flex;align-items:center;gap:12px;margin:16px 0}.voltar button{background:none;border:0;padding:4px 0;color:var(--cor)}.voltar b{font-size:15px}
-.temas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.temas button{font-size:12px;padding:12px 4px}.temas button.on{border:2px solid var(--cor);font-weight:600}
-.temas i{display:inline-block;width:14px;height:14px;border-radius:50%;margin:0 1px 8px;border:1px solid #8886}
-.temas span{display:block;white-space:nowrap}
+.temas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.temas button{width:100%;font-size:12px;padding:16px 4px 10px;border:2px solid transparent;border-radius:14px;box-shadow:0 6px 14px #0004;transition:transform .15s}
+.temas button:active{transform:scale(.94)}.temas button.on{border-color:var(--cor);box-shadow:0 0 0 3px color-mix(in srgb,var(--cor) 35%,transparent);font-weight:600}
+.temas i{display:inline-block;width:16px;height:16px;border-radius:50%;margin:0 1px 8px;border:1px solid #8886}
+.temas span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.temas .meu{position:relative;min-width:0}.temas .meu .tirar{position:absolute;top:-6px;right:-6px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid var(--linha);background:var(--card);color:var(--txt)}
+.salvar-tema{width:100%;margin:0 0 16px;padding:14px;border-radius:14px}
+.previa{padding:16px;margin-bottom:16px;border-radius:18px;background:var(--card);border:1px solid var(--linha)}
+.previa small{color:var(--fraco)}.previa>b{display:block;font:700 28px Georgia,serif;color:var(--cor)}
+.previa div{display:flex;justify-content:space-between;margin:10px 0}.previa em{font-style:normal}
+.previa u{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--cor) 60%,var(--linha) 60%)}
+/* Ajustes: cabeçalho com troca rápida de tema, ícones em selo e entrada em cascata. */
+.vitrine{margin:8px 0 16px;padding:16px;border-radius:20px;border:1px solid var(--linha);background:linear-gradient(135deg,color-mix(in srgb,var(--cor) 24%,var(--card)),var(--card) 70%)}
+.vitrine .quem{display:flex;align-items:center;gap:12px}.vitrine .quem i{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;font:700 24px Georgia,serif;font-style:normal;background:var(--cor);color:var(--sobre,#1a1205)}
+.vitrine .quem b{display:block;font-size:19px}.vitrine .quem small{color:var(--fraco)}
+.vitrine .trocar{display:flex;justify-content:space-between;margin-top:14px}
+.vitrine .trocar button{width:38px;height:38px;padding:0;border-radius:50%;border:2px solid var(--linha);transition:transform .15s}
+.vitrine .trocar button.on{border-color:var(--txt);transform:scale(1.15)}.vitrine .trocar button:active{transform:scale(.9)}
+.aj .item-aj>svg{width:34px;height:34px;padding:7px;border-radius:10px;background:color-mix(in srgb,var(--cor) 16%,transparent)}
+.aj .item-aj.perigo>svg{background:color-mix(in srgb,var(--vermelho) 16%,transparent)}
+.aj button.item-aj{transition:background .15s,transform .15s}.aj button.item-aj:active{background:color-mix(in srgb,var(--cor) 14%,transparent);transform:scale(.98)}
+.aj.entra>*{animation:aj-entra .32s ease-out backwards}
+.aj.entra>:nth-child(2){animation-delay:.04s}.aj.entra>:nth-child(3){animation-delay:.08s}.aj.entra>:nth-child(4){animation-delay:.12s}.aj.entra>:nth-child(5){animation-delay:.16s}.aj.entra>:nth-child(n+6){animation-delay:.2s}
+@keyframes aj-entra{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){.aj.entra>*{animation:none}}
 .alvos{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--linha);border-radius:12px;margin-bottom:12px}
 .alvos button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;border-radius:9px;font-size:15px}
 .alvos button.on{background:var(--linha);font-weight:600}
@@ -208,7 +229,7 @@ label.item-aj input[type=color]{display:block;flex:none;width:46px;height:34px;m
 .claro{--verde:#0f7a4b;--vermelho:#c0322a}
 .claro header{--txt:#effaf5;--fraco:#b7d6ca;--cor:#e2c275;--card:#06150f;--linha:#2b6353}
 .claro input[type=date]{color-scheme:light}
-.temas span{display:block;white-space:nowrap}
+
 .claro:not(.com-foto) body::before{background:linear-gradient(165deg,var(--bg),var(--fundo))}
 .claro #tutorial{background:linear-gradient(165deg,var(--bg),var(--fundo))}
 /* Seletor de mês no topo: uma peça só, com o mês em destaque. */

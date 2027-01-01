@@ -69,7 +69,10 @@ const TRACOS = {
   tutorial: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>',
   copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>',
-  lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+  lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  letra: '<path d="M4 19l6-14 6 14M6.5 14h7M17 19v-6h4v6M17 16h4"/>',
+  sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 const desenho = nome => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACOS[nome]}</svg>`;
 const linha = (icone, titulo, acao, { sub = '', fim = '›', v = '', cls = '' } = {}) =>
@@ -121,6 +124,22 @@ const PAGINAS = {
     <div class="grupo">${linha('categoria', 'Nova categoria', 'novaCategoria', { fim: '+' })}</div>`
 };
 
+const sec = (tipo, titulo, itens) => `<h2>${titulo}</h2><div class="grupo ${tipo}">${itens}</div>`;
+// Avisos resolvidos na própria tela, sem abrir janela.
+const cartaoAvisos = () => {
+  const dias = diasAviso(), fora = avisosDesligados();
+  return `<div class="item-aj">${desenho('sino')}<span>Avisar antes de vencer<small>${dias} ${dias > 1 ? 'dias' : 'dia'} antes</small></span>
+    <div class="passos"><button type="button" data-a="mudarDias" data-v="-1" aria-label="Um dia a menos" ${dias <= 1 ? 'disabled' : ''}>−</button><b>${dias}</b><button type="button" data-a="mudarDias" data-v="1" aria-label="Um dia a mais" ${dias >= 15 ? 'disabled' : ''}>＋</button></div></div>
+  <div class="fichas"><small>Toque para ligar ou desligar os avisos do sino</small>${TIPOS_AVISO.filter(([k]) => k !== 'clientes' || agendaPaga()).map(([k, nome]) =>
+    `<button type="button" data-a="ligarAviso" data-v="${k}" class="${fora.includes(k) ? '' : 'on'}" aria-pressed="${!fora.includes(k)}">${ICONE_AVISO[k]} ${nome}</button>`).join('')}</div>`;
+};
+const ultimoBackup = () => {
+  const quando = Number(localStorage.getItem('meucaixa.backup'));
+  if (!quando) return 'Você ainda não fez nenhum';
+  const dias = Math.floor((Date.now() - quando) / 864e5);
+  return dias < 1 ? 'Último: hoje' : `Último: há ${dias} ${dias > 1 ? 'dias' : 'dia'}`;
+};
+
 telas.ajustes = () => {
   const classe = entrando ? 'aj entra' : 'aj';
   entrando = false;
@@ -130,31 +149,28 @@ telas.ajustes = () => {
   const temSync = typeof usuario !== 'undefined';
   return `<div class="${classe}"><div class="vitrine"><div class="quem"><i>${esc((quem[0] || '$').toUpperCase())}</i><div><b>${quem ? esc(quem) : 'Seu app'}</b><small>Deixe com a sua cara</small></div></div>
     <div class="trocar">${Object.entries(TEMAS).map(([k, t]) => `<button type="button" data-a="tema" data-v="${k}" class="${k === temaAtual() ? 'on' : ''}" style="background:linear-gradient(135deg,${t.topo} 50%,${t.cor} 50%)" aria-label="Tema ${t.nome}"></button>`).join('')}</div></div>` +
-    grupo('Aparência',
+    sec('cara', 'Aparência',
       linha('tema', 'Tema', 'pagina', { v: 'tema', fim: TEMAS[temaAtual()].nome + ' ›' }) +
       linha('cores', 'Cores', 'pagina', { v: 'cores', fim: Object.keys(CORES).map(k => `<i style="background:${esc(corAtual(k))}"></i>`).join('') + ' ›' }) +
       linha('foto', 'Fundo das telas', 'pagina', { v: 'fundo', sub: 'Uma foto para todas ou uma por aba' })) +
-    grupo('Preferências',
-      linha('som', 'Sons', 'som', { fim: `<b class="chave ${som ? 'on' : ''}" role="switch" aria-checked="${som}"></b>` }) +
-      linha('categoria', 'Categorias', 'pagina', { v: 'categorias' }) +
-      linha('personalizar', 'Cartões e trabalho', 'personalizar', { sub: 'Nomes e dias da fatura' }) +
-      linha('conta', 'Como quer ser chamado', 'apelido', { fim: esc(localStorage.getItem('meucaixa.apelido') || localStorage.getItem('meucaixa.nome') || '') + ' ›' }) +
-      linha('tema', 'Letra grande', 'letra', { fim: chave(localStorage.getItem('meucaixa.letra')) }) +
-      linha('tutorial', 'Avisar vencimento', 'diasAviso', { fim: diasAviso() + (diasAviso() > 1 ? ' dias antes ›' : ' dia antes ›') }) +
-      linha('tutorial', 'O que avisar', 'escolherAvisos', { sub: 'Os avisos do sino 🔔', fim: '›' }) +
-      linha('conta', 'Bloquear o app', 'bloqueio', { sub: 'Senha ou digital, só neste aparelho', fim: chave(localStorage.getItem('meucaixa.senha')) })) +
-    grupo('Conta e dados',
+    sec('avisos', 'Avisos', cartaoAvisos()) +
+    sec('uso', 'Do seu jeito',
+      linha('conta', 'Como quer ser chamado', 'apelido', { fim: esc(quem) + ' ›' }) +
+      linha('letra', 'Letra grande', 'letra', { sub: 'Texto maior em todo o app', fim: chave(localStorage.getItem('meucaixa.letra')) }) +
+      linha('som', 'Sons', 'som', { sub: 'Ao abrir e ao tocar', fim: chave(som) }) +
+      linha('cadeado', 'Bloquear o app', 'bloqueio', { sub: 'Senha ou digital, só neste aparelho', fim: chave(localStorage.getItem('meucaixa.senha')) })) +
+    sec('uso', 'Organização',
+      linha('categoria', 'Categorias', 'pagina', { v: 'categorias', sub: minhasCategorias().length ? `${minhasCategorias().length} criadas por você` : 'Crie as suas' }) +
+      linha('personalizar', 'Cartões e trabalho', 'personalizar', { sub: [db.config.cartao1, db.config.cartao2, db.config.trabalho].filter(Boolean).join(' · ') })) +
+    sec('dados', 'Conta e dados',
       (temSync ? (usuario
-        ? linha('conta', 'Sair da conta', 'sair', { sub: usuario.email + ' · ' + situacao, fim: '' })
+        ? linha('conta', 'Sair da conta', 'sair', { sub: usuario.email + ' · ' + situacao, fim: '<u class="ponto"></u>' })
         : linha('conta', 'Entrar com Google', 'entrar', { sub: 'Os mesmos dados no celular e no computador' })) : '') +
-      linha('baixar', 'Baixar backup', 'exportar', { fim: '' }) +
-      linha('subir', 'Restaurar backup', 'importar', { fim: '' })) +
-    grupo('Ajuda',
-      linha('tutorial', 'Ver o tutorial', 'tutorial') +
-      linha('tutorial', 'Guia completo', 'guia') +
-      linha('subir', 'Indicar o app', 'indicar', { sub: 'Mande o link pelo WhatsApp' }) +
-      linha('email', 'Falar com o suporte', 'suporte', { sub: SUPORTE }) +
-      linha('copiar', 'Copiar o e-mail do suporte', 'copiarSuporte', { fim: '' })) +
+      `<div class="numeros">${[[db.lanc.length, 'lançamentos'], [db.contas.length, 'contas'], ...(agendaPaga() ? [[db.trabalhos.length, 'clientes']] : [])].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join('')}</div>` +
+      linha('baixar', 'Baixar backup', 'exportar', { sub: ultimoBackup(), fim: '' }) +
+      linha('subir', 'Restaurar backup', 'importar', { sub: 'Traz de volta um arquivo salvo', fim: '' })) +
+    `<h2>Ajuda</h2><div class="atalhos">${[['tutorial', 'Tutorial', 'tutorial'], ['categoria', 'Guia completo', 'guia'], ['subir', 'Indicar o app', 'indicar'], ['email', 'Suporte', 'suporte'], ['copiar', 'Copiar e-mail', 'copiarSuporte']]
+      .map(([ic, t, a]) => `<button type="button" data-a="${a}">${desenho(ic)}<span>${t}</span></button>`).join('')}</div>` +
     `<div class="grupo">${linha('lixo', 'Zerar o app', 'zerar', { sub: 'Apaga tudo e deixa como novo', fim: '', cls: 'perigo' })}</div></div>`;
 };
 
@@ -511,6 +527,13 @@ document.addEventListener('touchend', e => {
 
 Object.assign(acoes, {
   pagina: nome => { pagina = nome; entrando = true; desenhar(); scrollTo(0, 0); },
+  mudarDias: v => { localStorage.setItem('meucaixa.aviso', String(Math.max(1, Math.min(15, diasAviso() + Number(v))))); desenhar(); },
+  ligarAviso: k => {
+    const fora = new Set(avisosDesligados().filter(Boolean));
+    fora.has(k) ? fora.delete(k) : fora.add(k);
+    localStorage.setItem('meucaixa.semAvisos', [...fora].join(','));
+    desenhar();
+  },
   usarTema: id => { const m = meusTemas().find(x => x.id === id); if (m) { db.ajustes = { ...m.ajustes }; salvar(); } },
   salvarTema: () => abrir('Salvar meu tema', campo('nome', 'Nome do tema', `Meu tema ${meusTemas().length + 1}`, 'required maxlength="18"'), d => {
     const nome = d.nome.trim();

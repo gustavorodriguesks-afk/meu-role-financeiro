@@ -528,3 +528,16 @@ dialog[open]{animation:janela-sobe .28s cubic-bezier(.2,1.1,.4,1)}
 /* calendário à parte */
 .cal-mes{display:flex;align-items:center;justify-content:space-between;gap:8px}.cal-mes button{flex:none;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid #1d150555;background:#ffffff40;color:#1d1505;font-size:24px;line-height:1}
 .so-calendario .mes .seletor,.so-calendario .mes .sino{display:none}
+
+.grupo.avisos{--sel:#ffb454}.grupo.uso{--sel:#7cc4ff}.grupo.dados{--sel:#5fd6a0}
+.aj .grupo.avisos .item-aj>svg,.aj .grupo.uso .item-aj>svg,.aj .grupo.dados .item-aj>svg{color:var(--sel);background:color-mix(in srgb,var(--sel) 18%,transparent)}
+.claro .grupo.avisos{--sel:#a85d00}.claro .grupo.uso{--sel:#1763a8}.claro .grupo.dados{--sel:#0f7a4b}
+.passos{display:flex;align-items:center;gap:6px}.passos button{width:32px;height:32px;padding:0;border-radius:50%;font-size:18px}.passos button:disabled{opacity:.35}.passos b{min-width:22px;text-align:center;font-size:17px}
+.fichas{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 16px}.fichas small{flex:0 0 100%;color:var(--fraco)}
+.fichas button{padding:8px 12px;border-radius:99px;font-size:13px;background:none;border:1px solid var(--linha);color:var(--fraco);transition:transform .15s,background .15s}
+.fichas button.on{background:color-mix(in srgb,var(--cor) 22%,transparent);border-color:var(--cor);color:var(--txt);font-weight:600}.fichas button:active{transform:scale(.93)}
+.numeros{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;text-align:center;padding:12px 8px}.numeros b{display:block;font:700 24px Georgia,serif;color:var(--cor)}.numeros small{color:var(--fraco)}
+.ponto{width:10px;height:10px;border-radius:50%;background:var(--verde);box-shadow:0 0 8px var(--verde)}
+.atalhos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.atalhos button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px;border-radius:14px;background:var(--card);border:1px solid var(--linha);color:var(--txt);font-size:12px;transition:transform .15s}
+.atalhos button:active{transform:scale(.93)}.atalhos svg{width:24px;height:24px;color:var(--cor)}

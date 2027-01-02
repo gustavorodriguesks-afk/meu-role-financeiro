@@ -391,7 +391,7 @@ function colunaCartao(nome, m) {
   const c = doCartao(m, nome).reverse().sort((a, b) => grupo(a) - grupo(b) || b.data.localeCompare(a.data));
   const aberta = faturaAberta(m, nome);
   const pagar = c.length ? `<div class="pagar"><button class="${aberta ? '' : 'paga'}" data-a="pagarFatura" data-v="${esc(nome)}">${aberta ? 'Fatura paga' : '✓ Fatura paga'}</button></div>` : '';
-  return `<div><h2>${nome}<br>${brl(soma(c))}</h2>${pagar}${c.length ? planilha(c, soma(c)) : nada('Nenhum gasto.')}</div>`;
+  return `<div><h2 class="nome-cartao"><span>💳 ${esc(nome)}</span><b>${brl(soma(c))}</b></h2>${pagar}${c.length ? planilha(c, soma(c)) : nada('Nenhum gasto.')}</div>`;
 }
 // O ícone sai do nome da conta, sem acento; vale a primeira regra que combinar.
 const ICONES_CONTA = [
@@ -608,7 +608,7 @@ const telas = {
     const dia = d => d.split('-').map(p => p.padStart(2, '0')).join('-');
     const prazo = situacao === 'Paga' || !total ? '' : hoje() < dia(fecha) ? `Fecha ${emQuanto(dia(fecha))}` : `${diasAte(dia(vence)) < 0 ? 'Venceu' : 'Vence'} ${emQuanto(dia(vence))}`;
     return `<div class="card fatura"><div class="linha"><small>Fatura que vence em ${dataBR(dia(vence)).slice(0, 5)}</small>${situacao ? `<span class="selo-status ${situacao === 'Paga' ? 'bom' : situacao === 'Atrasada' ? 'ruim' : ''}">${situacao}</span>` : ''}</div>
-      <div class="grande">${brl(total)}</div>
+      <div class="grande">${CARTOES.length > 1 ? '<em>Total dos cartões</em> ' : ''}${brl(total)}</div>
       <small>${prazo.startsWith('Fecha') ? `${prazo}, no dia ${dataBR(dia(fecha)).slice(0, 5)}` : [prazo, `${hoje() >= dia(fecha) ? 'fechou' : 'fecha'} em ${dataBR(dia(fecha)).slice(0, 5)}`].filter(Boolean).join(' · ')}</small>
       <div class="acoes">${botao('fotoNota', '', 'Foto da nota', 'ok')}${botao('novoCartao', '', '+ Gasto no cartão', 'ok')}</div></div>
     ${total ? resumo([['À vista', brl(total - fixos - parcelados)], ['Parcelados', brl(parcelados)], ['Fixos', brl(fixos)]]) : ''}

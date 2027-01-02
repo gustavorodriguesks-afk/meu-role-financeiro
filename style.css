@@ -507,7 +507,7 @@ dialog[open]{animation:janela-sobe .28s cubic-bezier(.2,1.1,.4,1)}
 .lista-avisos button.ruim em{background:color-mix(in srgb,var(--vermelho) 22%,transparent)}
 .lista-avisos button.ruim b{color:var(--vermelho)}
 @media (prefers-reduced-motion:reduce){dialog[open],#form .linha.info,.lista-avisos button{animation:none}}
-.card.fatura{padding:8px 14px 10px}.card.fatura .grande{font-size:26px;line-height:1.2;margin:0}.card.fatura .acoes{margin-top:6px}.card.fatura .acoes button{font-size:13px;padding:5px 10px}
+.card.fatura{padding:8px 14px 10px}.card.fatura .grande{font-size:17px;line-height:1.5;margin:0;color:var(--fraco)}.card.fatura .grande em{font:400 12px system-ui,sans-serif}.card.fatura .acoes{margin-top:6px}.card.fatura .acoes button{font-size:13px;padding:5px 10px}
 .card.fatura+.card.resumo,.card.resumo.compacto{padding:4px 8px;margin-top:6px}.card.fatura+.card.resumo small,.card.resumo.compacto small{font-size:10.5px;line-height:1.2}.card.fatura+.card.resumo b,.card.resumo.compacto b{font-size:14px;line-height:1.3}
 .card.fatura{position:relative}.card.fatura .acoes{position:absolute;right:12px;bottom:7px;width:110px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:4px}.card.fatura .acoes button{width:100%;font-size:11px;line-height:1.2;padding:3px 2px;border-radius:7px;white-space:nowrap}.card.fatura>.grande,.card.fatura>small{display:block;margin-right:118px}
 #form .lado{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}#form button.largo{display:block;width:100%;margin-top:4px;padding:11px;border-radius:13px}#form button.tirar{flex:none;padding:4px 9px;border-radius:9px}
@@ -541,3 +541,7 @@ dialog[open]{animation:janela-sobe .28s cubic-bezier(.2,1.1,.4,1)}
 .atalhos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .atalhos button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px;border-radius:14px;background:var(--card);border:1px solid var(--linha);color:var(--txt);font-size:12px;transition:transform .15s}
 .atalhos button:active{transform:scale(.93)}.atalhos svg{width:24px;height:24px;color:var(--cor)}
+
+/* Cada cartão com o nome e o valor em destaque. */
+.colunas.cartoes h2.nome-cartao{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin:10px 0 6px;padding:7px 12px;border-radius:10px;border-left:4px solid var(--cor);background:color-mix(in srgb,var(--cor) 14%,var(--card));letter-spacing:0;text-transform:none}
+.nome-cartao span{font-size:15px;font-weight:700;color:var(--txt);overflow-wrap:anywhere}.nome-cartao b{font:700 18px Georgia,serif;color:var(--cor);white-space:nowrap}
